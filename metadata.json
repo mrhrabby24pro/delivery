@@ -1,0 +1,6 @@
+{
+  "name": "FleetSlip — Outlet Driver & Vehicle Dispatch Generator",
+  "description": "Mobile-responsive bilingual (Bangla & English) dispatch slip generator for outlets, producing WhatsApp-ready messages and high-resolution downloadable PNG cards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
