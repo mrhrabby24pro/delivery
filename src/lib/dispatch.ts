@@ -81,6 +81,21 @@ export function formatOutletSummary(outletNames: string[]): string {
   return outletNames.join(', ');
 }
 
+export function formatOutletsWithCheck(
+  outletNames: string[],
+  fallbackName?: string
+): string {
+  const list =
+    outletNames.length > 0
+      ? outletNames
+      : normalizeOutletNames(undefined, fallbackName);
+  if (list.length === 0) {
+    const clean = fallbackName?.trim() ?? '';
+    return clean ? `${clean} ✅` : '';
+  }
+  return list.map((name) => `${name} ✅`).join(', ');
+}
+
 export function createSlipId(): string {
   const now = new Date();
   const datePart = [
@@ -220,7 +235,7 @@ export function formatWhatsappMessage(slip: GeneratedSlip): string {
     slip.outletNames.length > 0
       ? slip.outletNames
       : normalizeOutletNames(undefined, slip.outletName);
-  const cleanOutlet = formatOutletSummary(outlets) || slip.outletName.trim();
+  const cleanOutlet = formatOutletsWithCheck(outlets, slip.outletName);
   const outletFieldLabel = outlets.length > 1 ? 'Outlet Names' : 'Outlet Name';
   const cleanDriver = formatDriverPlainText(slip.driverName);
   const cleanType = slip.vehicleType.trim();
@@ -269,9 +284,7 @@ export function buildDailyCsvContent(deliveries: GeneratedSlip[]): string {
 
   const rows = deliveries.map((item, idx) => [
     String(idx + 1),
-    item.outletNames.length > 0
-      ? item.outletNames.join(', ')
-      : item.outletName,
+    formatOutletsWithCheck(item.outletNames, item.outletName),
     formatDriverPlainText(item.driverName),
     item.vehicleType,
     item.vehicleNumber,

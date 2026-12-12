@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import {
   formatDateKeyLabel,
+  formatOutletsWithCheck,
   formatTimeOnly,
   getLocalDateKey,
   getTodayDateKey,
@@ -214,7 +215,9 @@ export function TodaysDeliveriesModal({
                       <span className="text-xs font-mono-plate text-slate-400">
                         {String(idx + 1).padStart(2, '0')}
                       </span>
-                      <span>{item.outletName}</span>
+                      <span>
+                        {formatOutletsWithCheck(item.outletNames, item.outletName)}
+                      </span>
                       <span aria-hidden="true" className="text-slate-300">
                         ·
                       </span>

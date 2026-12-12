@@ -2,9 +2,9 @@ import { jsPDF } from 'jspdf';
 import ahmadsLogoSrc from '../assets/ahmads-logo.png';
 import {
   formatDateKeyLabel,
-  formatOutletSummary,
   formatSlipTimestamp,
   formatTimeOnly,
+  normalizeOutletNames,
   splitDriverNameBB,
   type GeneratedSlip,
 } from './dispatch';
@@ -124,6 +124,145 @@ function drawDriverWithBB(
   ctx.textBaseline = 'top';
   ctx.font = `700 ${supSize}px ${fontFamily}`;
   ctx.fillText('BB', x + baseWidth + 4, y - Math.round(fontSize * 0.14));
+  ctx.restore();
+}
+
+function drawCheckmarkBadge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number
+) {
+  ctx.save();
+  const radius = Math.max(3, Math.round(size * 0.22));
+  ctx.fillStyle = '#22C55E';
+  drawRoundedRect(ctx, x, y, size, size, radius);
+  ctx.fill();
+
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = Math.max(2, size * 0.14);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x + size * 0.24, y + size * 0.53);
+  ctx.lineTo(x + size * 0.43, y + size * 0.72);
+  ctx.lineTo(x + size * 0.77, y + size * 0.31);
+  ctx.stroke();
+  ctx.restore();
+}
+
+interface OutletToken {
+  name: string;
+  hasComma: boolean;
+}
+
+function layoutOutletLines(
+  ctx: CanvasRenderingContext2D,
+  outlets: string[],
+  maxWidth: number,
+  fontSize: number,
+  maxLines: number
+): { lines: OutletToken[][]; iconSize: number; iconGap: number; commaWidth: number } {
+  const iconSize = Math.max(16, Math.round(fontSize * 0.82));
+  const iconGap = Math.max(6, Math.round(fontSize * 0.22));
+  const spaceGap = Math.max(8, Math.round(fontSize * 0.26));
+  const commaWidth = ctx.measureText(',').width;
+
+  const tokens: OutletToken[] = outlets.map((name, idx) => ({
+    name,
+    hasComma: idx < outlets.length - 1,
+  }));
+
+  const lines: OutletToken[][] = [];
+  let currentLine: OutletToken[] = [];
+  let currentWidth = 0;
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    const nameW = ctx.measureText(token.name).width;
+    const tokenW =
+      nameW + iconGap + iconSize + (token.hasComma ? commaWidth : 0);
+    const prefixGap = currentLine.length > 0 ? spaceGap : 0;
+
+    if (currentLine.length > 0 && currentWidth + prefixGap + tokenW > maxWidth) {
+      if (lines.length < maxLines - 1) {
+        lines.push(currentLine);
+        currentLine = [token];
+        currentWidth = tokenW;
+      } else {
+        currentLine.push(token);
+        currentWidth += prefixGap + tokenW;
+      }
+    } else {
+      currentLine.push(token);
+      currentWidth += prefixGap + tokenW;
+    }
+  }
+
+  if (currentLine.length > 0) {
+    lines.push(currentLine);
+  }
+
+  return { lines: lines.slice(0, maxLines), iconSize, iconGap, commaWidth };
+}
+
+function drawOutletsWithCheckIcons(
+  ctx: CanvasRenderingContext2D,
+  outlets: string[],
+  x: number,
+  y: number,
+  maxWidth: number,
+  fontSize: number,
+  lineHeight: number,
+  fontFamily: string,
+  textColor: string,
+  maxLines: number,
+  verticalCenter = false
+) {
+  ctx.save();
+  ctx.font = `700 ${fontSize}px ${fontFamily}`;
+  ctx.fillStyle = textColor;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+
+  const { lines, iconSize, iconGap, commaWidth } = layoutOutletLines(
+    ctx,
+    outlets,
+    maxWidth,
+    fontSize,
+    maxLines
+  );
+  const spaceGap = Math.max(8, Math.round(fontSize * 0.26));
+  const totalH = (lines.length - 1) * lineHeight + fontSize;
+  const startY = verticalCenter ? y - totalH / 2 : y;
+
+  lines.forEach((line, lineIdx) => {
+    let cursorX = x;
+    const lineY = startY + lineIdx * lineHeight;
+    const iconY = lineY + Math.round((fontSize - iconSize) * 0.54);
+
+    line.forEach((token, tokenIdx) => {
+      if (tokenIdx > 0) {
+        cursorX += spaceGap;
+      }
+
+      const remainingW = Math.max(60, x + maxWidth - cursorX - iconGap - iconSize - (token.hasComma ? commaWidth : 0));
+      const displayText = truncateText(ctx, token.name, remainingW);
+      ctx.fillStyle = textColor;
+      ctx.fillText(displayText, cursorX, lineY);
+      cursorX += ctx.measureText(displayText).width + iconGap;
+
+      drawCheckmarkBadge(ctx, cursorX, iconY, iconSize);
+      cursorX += iconSize;
+
+      if (token.hasComma) {
+        ctx.fillStyle = textColor;
+        ctx.fillText(',', cursorX + 1, lineY);
+        cursorX += commaWidth + 1;
+      }
+    });
+  });
+
   ctx.restore();
 }
 
@@ -249,9 +388,11 @@ export async function renderSlipToCanvas(
   ctx.fillText('Delivery', textStartX, centerY + 2);
 
   // 4. Outlet Spotlight Box
-  const outlets =
-    slip.outletNames.length > 0 ? slip.outletNames : [slip.outletName];
-  const outletText = formatOutletSummary(outlets) || slip.outletName;
+  const rawOutlets =
+    slip.outletNames.length > 0
+      ? slip.outletNames
+      : normalizeOutletNames(undefined, slip.outletName);
+  const outlets = rawOutlets.length > 0 ? rawOutlets : [slip.outletName.trim()];
   const outletCount = outlets.length;
 
   let cursorY = cardY + headerH + 56;
@@ -274,23 +415,58 @@ export async function renderSlipToCanvas(
     cursorY + 38
   );
 
-  ctx.fillStyle = '#064E3B';
   if (outletCount === 1) {
-    ctx.font = `700 72px ${displayFont}`;
-    const lines = wrapText(ctx, outletText, innerW - 88, 1);
-    ctx.fillText(lines[0], innerX + 44, cursorY + 104);
+    drawOutletsWithCheckIcons(
+      ctx,
+      outlets,
+      innerX + 44,
+      cursorY + 104,
+      innerW - 88,
+      68,
+      78,
+      displayFont,
+      '#064E3B',
+      1
+    );
   } else if (outletCount <= 3) {
-    ctx.font = `700 46px ${displayFont}`;
-    const lines = wrapText(ctx, outletText, innerW - 88, 3);
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, innerX + 44, cursorY + 96 + idx * 62);
-    });
+    drawOutletsWithCheckIcons(
+      ctx,
+      outlets,
+      innerX + 44,
+      cursorY + 96,
+      innerW - 88,
+      44,
+      60,
+      displayFont,
+      '#064E3B',
+      3
+    );
+  } else if (outletCount <= 6) {
+    drawOutletsWithCheckIcons(
+      ctx,
+      outlets,
+      innerX + 44,
+      cursorY + 94,
+      innerW - 88,
+      36,
+      50,
+      displayFont,
+      '#064E3B',
+      3
+    );
   } else {
-    ctx.font = `700 38px ${displayFont}`;
-    const lines = wrapText(ctx, outletText, innerW - 88, 3);
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, innerX + 44, cursorY + 96 + idx * 54);
-    });
+    drawOutletsWithCheckIcons(
+      ctx,
+      outlets,
+      innerX + 44,
+      cursorY + 88,
+      innerW - 88,
+      31,
+      44,
+      displayFont,
+      '#064E3B',
+      4
+    );
   }
 
   // 5. Driver Name Section
@@ -532,19 +708,27 @@ function renderA4DailyPageToCanvas(
     ctx.font = `600 24px ${monoFont}`;
     ctx.fillText(String(startIndex + idx + 1).padStart(2, '0'), colNo, rowMid);
 
-    const outletSummary =
+    const rawItemOutlets =
       item.outletNames.length > 0
-        ? item.outletNames.join(', ')
-        : item.outletName;
-    ctx.fillStyle = '#064E3B';
-    ctx.font = `700 24px ${displayFont}`;
-    const outletLines = wrapText(ctx, outletSummary, 530, 2);
-    if (outletLines.length === 1) {
-      ctx.fillText(outletLines[0], colOutlet, rowMid);
-    } else {
-      ctx.fillText(outletLines[0], colOutlet, rowMid - 16);
-      ctx.fillText(outletLines[1], colOutlet, rowMid + 16);
-    }
+        ? item.outletNames
+        : normalizeOutletNames(undefined, item.outletName);
+    const itemOutlets =
+      rawItemOutlets.length > 0 ? rawItemOutlets : [item.outletName.trim()];
+    const outletFontSize = itemOutlets.length > 3 ? 19 : 22;
+    const outletLineHeight = itemOutlets.length > 3 ? 26 : 30;
+    drawOutletsWithCheckIcons(
+      ctx,
+      itemOutlets,
+      colOutlet,
+      rowMid,
+      530,
+      outletFontSize,
+      outletLineHeight,
+      displayFont,
+      '#064E3B',
+      3,
+      true
+    );
 
     const { baseName: driverBase, hasBB: driverHasBB } = splitDriverNameBB(
       item.driverName

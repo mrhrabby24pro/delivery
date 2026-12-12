@@ -1,16 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
-  Camera,
   ChevronDown,
   ClipboardList,
   FileText,
-  Image as ImageIcon,
-  Loader2,
   RotateCcw,
   X,
 } from 'lucide-react';
-import { CameraCaptureModal } from './components/CameraCaptureModal';
 import { MultiOutletSelect } from './components/MultiOutletSelect';
 import { SlipImagePreview } from './components/SlipImagePreview';
 import { TodaysDeliveriesModal } from './components/TodaysDeliveriesModal';
@@ -29,7 +25,6 @@ import {
   type DispatchFormValues,
   type GeneratedSlip,
 } from './lib/dispatch';
-import { detectPlateFromBlob } from './lib/plateScanner';
 
 const HEADER_LOGO_URL = ahmadsLogoSrc;
 
@@ -48,15 +43,9 @@ export default function App() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [isDeliveriesOpen, setIsDeliveriesOpen] = useState(false);
-  const [isPlateMenuOpen, setIsPlateMenuOpen] = useState(false);
-  const [isCameraOpen, setIsCameraOpen] = useState(false);
-  const [isDetectingPlate, setIsDetectingPlate] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [logoError, setLogoError] = useState<boolean>(false);
   const outputRef = useRef<HTMLDivElement | null>(null);
-  const plateMenuRef = useRef<HTMLDivElement | null>(null);
-  const nativeCameraInputRef = useRef<HTMLInputElement | null>(null);
-  const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const unsubscribe = subscribeToDeliveries(
@@ -72,32 +61,6 @@ export default function App() {
 
     return () => unsubscribe();
   }, []);
-
-  useEffect(() => {
-    if (!isPlateMenuOpen) return;
-
-    function handleOutsideClick(event: MouseEvent) {
-      if (
-        plateMenuRef.current &&
-        !plateMenuRef.current.contains(event.target as Node)
-      ) {
-        setIsPlateMenuOpen(false);
-      }
-    }
-
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setIsPlateMenuOpen(false);
-      }
-    }
-
-    document.addEventListener('mousedown', handleOutsideClick);
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [isPlateMenuOpen]);
 
   const todaysDeliveries = useMemo(
     () => deliveries.filter((item) => isToday(item.createdAt)),
@@ -219,39 +182,7 @@ export default function App() {
     setEditingId(null);
     setForm(INITIAL_FORM);
     setErrorMessage('');
-    setIsPlateMenuOpen(false);
   }
-
-  async function processPlateBlob(blob: Blob) {
-    setIsDetectingPlate(true);
-    setErrorMessage('');
-    try {
-      const detectedPlate = await detectPlateFromBlob(blob);
-      setForm((prev) => ({
-        ...prev,
-        vehicleNumber: detectedPlate,
-      }));
-    } catch (err: unknown) {
-      setErrorMessage(
-        err instanceof Error
-          ? err.message
-          : 'Could not detect vehicle number from photo.'
-      );
-    } finally {
-      setIsDetectingPlate(false);
-    }
-  }
-
-  function handlePlateFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    void processPlateBlob(file);
-  }
-
-  const handleFallbackToNativeCamera = useCallback(() => {
-    nativeCameraInputRef.current?.click();
-  }, []);
 
   function handleSelectDelivery(slip: GeneratedSlip) {
     setSelectedSlipId(slip.id);
@@ -427,92 +358,18 @@ export default function App() {
                 >
                   Vehicle Number
                 </label>
-                <div ref={plateMenuRef} className="relative mt-1.5 sm:mt-2">
-                  <input
-                    id="vehicle-number"
-                    name="vehicleNumber"
-                    type="text"
-                    autoCapitalize="characters"
-                    maxLength={24}
-                    value={form.vehicleNumber}
-                    onChange={(e) => handleFieldChange('vehicleNumber', e.target.value)}
-                    placeholder="e.g. VAB 4821"
-                    required
-                    className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-white py-3 pr-13 pl-3.5 text-base font-semibold tracking-wider text-slate-900 uppercase font-mono-plate placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400 transition-colors focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 sm:pl-4"
-                  />
-
-                  <button
-                    type="button"
-                    disabled={isDetectingPlate || isSaving}
-                    onClick={() => setIsPlateMenuOpen((prev) => !prev)}
-                    aria-label="Scan vehicle number with camera or gallery"
-                    aria-expanded={isPlateMenuOpen}
-                    aria-haspopup="menu"
-                    className="absolute top-1/2 right-1.5 flex min-h-[40px] min-w-[40px] -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {isDetectingPlate ? (
-                      <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-                    ) : (
-                      <Camera className="h-5 w-5" />
-                    )}
-                  </button>
-
-                  {isPlateMenuOpen && (
-                    <div
-                      role="menu"
-                      aria-label="Choose image source"
-                      className="absolute top-full right-0 z-20 mt-1.5 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
-                    >
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setIsPlateMenuOpen(false);
-                          setIsCameraOpen(true);
-                        }}
-                        className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-800 transition-colors hover:bg-emerald-50 hover:text-emerald-800"
-                      >
-                        <Camera className="h-4 w-4 shrink-0 text-emerald-600" />
-                        <span>Camera</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setIsPlateMenuOpen(false);
-                          galleryInputRef.current?.click();
-                        }}
-                        className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-800 transition-colors hover:bg-emerald-50 hover:text-emerald-800"
-                      >
-                        <ImageIcon className="h-4 w-4 shrink-0 text-emerald-600" />
-                        <span>Gallery</span>
-                      </button>
-                    </div>
-                  )}
-
-                  <input
-                    ref={nativeCameraInputRef}
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={handlePlateFileChange}
-                    className="hidden"
-                  />
-                  <input
-                    ref={galleryInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handlePlateFileChange}
-                    className="hidden"
-                  />
-                </div>
-
-                {isDetectingPlate && (
-                  <p className="mt-1.5 text-xs font-medium text-emerald-700">
-                    Detecting vehicle number...
-                  </p>
-                )}
+                <input
+                  id="vehicle-number"
+                  name="vehicleNumber"
+                  type="text"
+                  autoCapitalize="characters"
+                  maxLength={24}
+                  value={form.vehicleNumber}
+                  onChange={(e) => handleFieldChange('vehicleNumber', e.target.value)}
+                  placeholder="e.g. VAB 4821"
+                  required
+                  className="mt-1.5 min-h-[48px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base font-semibold tracking-wider text-slate-900 uppercase font-mono-plate placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400 transition-colors focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 sm:mt-2 sm:px-4"
+                />
               </div>
 
               {errorMessage && (
@@ -582,15 +439,6 @@ export default function App() {
         onSelect={handleSelectDelivery}
         onEdit={handleStartEdit}
         onDelete={handleDeleteDelivery}
-      />
-
-      <CameraCaptureModal
-        isOpen={isCameraOpen}
-        onClose={() => setIsCameraOpen(false)}
-        onCapture={(blob) => {
-          void processPlateBlob(blob);
-        }}
-        onFallbackToNativeCamera={handleFallbackToNativeCamera}
       />
     </div>
   );
