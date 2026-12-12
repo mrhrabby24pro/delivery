@@ -19,7 +19,7 @@ export interface DetectPlateResult {
   status: number;
   body:
     | { found: true; plateNumber: string }
-    | { found: false; error: string };
+    | { found: false; error: string; code?: string };
 }
 
 function sanitizePlateNumber(raw: string): string {
@@ -40,6 +40,7 @@ export async function detectVehiclePlate(
       status: 503,
       body: {
         found: false,
+        code: 'NOT_CONFIGURED',
         error: 'Vehicle number scanner is not configured on the server.',
       },
     };
