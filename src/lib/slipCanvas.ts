@@ -1,4 +1,9 @@
-import { formatSlipTimestamp, type GeneratedSlip } from './dispatch';
+import {
+  formatDateKeyLabel,
+  formatSlipTimestamp,
+  formatTimeOnly,
+  type GeneratedSlip,
+} from './dispatch';
 
 export const SLIP_CANVAS_WIDTH = 1440;
 export const SLIP_CANVAS_HEIGHT = 1800;
@@ -30,6 +35,20 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function truncateText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string {
+  const clean = text.trim() || '—';
+  if (ctx.measureText(clean).width <= maxWidth) return clean;
+  let t = clean;
+  while (t.length > 2 && ctx.measureText(`${t}…`).width > maxWidth) {
+    t = t.slice(0, -1);
+  }
+  return `${t.trimEnd()}…`;
+}
+
 function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -51,32 +70,14 @@ function wrapText(
       currentLine = words[i];
       if (lines.length === maxLines - 1) {
         const remaining = words.slice(i).join(' ');
-        let truncated = remaining;
-        while (
-          truncated.length > 3 &&
-          ctx.measureText(`${truncated}…`).width > maxWidth
-        ) {
-          truncated = truncated.slice(0, -1);
-        }
-        lines.push(
-          ctx.measureText(remaining).width <= maxWidth
-            ? remaining
-            : `${truncated.trimEnd()}…`
-        );
+        lines.push(truncateText(ctx, remaining, maxWidth));
         return lines;
       }
     }
   }
   lines.push(currentLine);
 
-  return lines.map((line) => {
-    if (ctx.measureText(line).width <= maxWidth) return line;
-    let t = line;
-    while (t.length > 3 && ctx.measureText(`${t}…`).width > maxWidth) {
-      t = t.slice(0, -1);
-    }
-    return `${t}…`;
-  });
+  return lines.map((line) => truncateText(ctx, line, maxWidth));
 }
 
 async function loadCorsLogo(): Promise<HTMLImageElement | null> {
@@ -100,9 +101,10 @@ export async function ensureSlipFontsLoaded(): Promise<void> {
   if (typeof document === 'undefined' || !('fonts' in document)) return;
   try {
     await Promise.allSettled([
-      document.fonts.load('600 32px "Plus Jakarta Sans"'),
-      document.fonts.load('700 56px "Plus Jakarta Sans"'),
-      document.fonts.load('800 56px "Plus Jakarta Sans"'),
+      document.fonts.load('600 28px "Manrope"'),
+      document.fonts.load('700 44px "Manrope"'),
+      document.fonts.load('700 54px "Outfit"'),
+      document.fonts.load('800 54px "Outfit"'),
       document.fonts.load('700 56px "JetBrains Mono"'),
     ]);
     await document.fonts.ready;
@@ -126,8 +128,9 @@ export async function renderSlipToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const sansFont = '"Plus Jakarta Sans", sans-serif';
-  const monoFont = '"JetBrains Mono", "Plus Jakarta Sans", monospace';
+  const displayFont = '"Outfit", "Manrope", sans-serif';
+  const bodyFont = '"Manrope", sans-serif';
+  const monoFont = '"JetBrains Mono", "Manrope", monospace';
 
   // 1. Modern Subtle Gradient Backdrop
   const bgGrad = ctx.createLinearGradient(0, 0, SLIP_CANVAS_WIDTH, SLIP_CANVAS_HEIGHT);
@@ -163,7 +166,7 @@ export async function renderSlipToCanvas(
   drawRoundedRect(ctx, cardX, cardY, cardW, cardH, cardRadius);
   ctx.clip();
 
-  // 3. Header Band (Light crisp bar with Logo | Delivery in black)
+  // 3. Header Band (Logo | Delivery)
   const headerH = 224;
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(cardX, cardY, cardW, headerH);
@@ -204,7 +207,7 @@ export async function renderSlipToCanvas(
   }
 
   ctx.fillStyle = '#000000';
-  ctx.font = `800 54px ${sansFont}`;
+  ctx.font = `800 56px ${displayFont}`;
   ctx.fillText('Delivery', textStartX, centerY + 2);
 
   // 4. Outlet Spotlight Box
@@ -221,11 +224,11 @@ export async function renderSlipToCanvas(
   ctx.stroke();
 
   ctx.fillStyle = '#047857';
-  ctx.font = `600 22px ${sansFont}`;
+  ctx.font = `700 22px ${bodyFont}`;
   ctx.fillText('OUTLET NAME', innerX + 44, cursorY + 42);
 
   ctx.fillStyle = '#064E3B';
-  ctx.font = `700 72px ${sansFont}`;
+  ctx.font = `700 74px ${displayFont}`;
   const outletLines = wrapText(ctx, slip.outletName, innerW - 88, 1);
   ctx.fillText(outletLines[0], innerX + 44, cursorY + 108);
 
@@ -242,11 +245,11 @@ export async function renderSlipToCanvas(
   ctx.stroke();
 
   ctx.fillStyle = '#475569';
-  ctx.font = `600 22px ${sansFont}`;
+  ctx.font = `700 22px ${bodyFont}`;
   ctx.fillText('DRIVER NAME', innerX + 44, cursorY + 40);
 
   ctx.fillStyle = '#0F172A';
-  ctx.font = `700 52px ${sansFont}`;
+  ctx.font = `700 52px ${displayFont}`;
   const driverLines = wrapText(ctx, slip.driverName, innerW - 88, 2);
   driverLines.forEach((line, idx) => {
     ctx.fillText(line, innerX + 44, cursorY + 106 + idx * 66);
@@ -265,11 +268,11 @@ export async function renderSlipToCanvas(
   ctx.stroke();
 
   ctx.fillStyle = '#475569';
-  ctx.font = `600 22px ${sansFont}`;
+  ctx.font = `700 22px ${bodyFont}`;
   ctx.fillText('VEHICLE TYPE', innerX + 44, cursorY + 40);
 
   ctx.fillStyle = '#0F172A';
-  ctx.font = `700 52px ${sansFont}`;
+  ctx.font = `700 52px ${displayFont}`;
   const typeLines = wrapText(ctx, slip.vehicleType, innerW - 88, 1);
   ctx.fillText(typeLines[0], innerX + 44, cursorY + 106);
 
@@ -287,7 +290,7 @@ export async function renderSlipToCanvas(
   ctx.stroke();
 
   ctx.fillStyle = '#94A3B8';
-  ctx.font = `600 22px ${sansFont}`;
+  ctx.font = `700 22px ${bodyFont}`;
   ctx.fillText('VEHICLE NUMBER', innerX + 48, cursorY + 44);
 
   const plateText = slip.vehicleNumber.trim().toUpperCase();
@@ -317,4 +320,215 @@ export async function generateSlipPngDataUrl(
   const offscreen = document.createElement('canvas');
   await renderSlipToCanvas(offscreen, slip);
   return offscreen.toDataURL('image/png', 1.0);
+}
+
+export async function generateDailyReportPngDataUrl(
+  dateKey: string,
+  deliveries: GeneratedSlip[]
+): Promise<string> {
+  const [, logoImg] = await Promise.all([
+    ensureSlipFontsLoaded(),
+    loadCorsLogo(),
+  ]);
+
+  const width = 1440;
+  const pad = 56;
+  const headerH = 200;
+  const summaryH = 120;
+  const tableHeaderH = 68;
+  const rowH = 92;
+  const footerH = 100;
+  const contentHeight =
+    pad * 2 +
+    headerH +
+    summaryH +
+    tableHeaderH +
+    Math.max(deliveries.length, 1) * rowH +
+    footerH;
+  const height = Math.max(contentHeight, 920);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+
+  const displayFont = '"Outfit", "Manrope", sans-serif';
+  const bodyFont = '"Manrope", sans-serif';
+  const monoFont = '"JetBrains Mono", "Manrope", monospace';
+
+  // Backdrop
+  const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+  bgGrad.addColorStop(0, '#E2E8F0');
+  bgGrad.addColorStop(0.5, '#ECFDF5');
+  bgGrad.addColorStop(1, '#E2E8F0');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  const cardX = pad;
+  const cardY = pad;
+  const cardW = width - pad * 2;
+  const cardH = height - pad * 2;
+  const cardRadius = 32;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+  ctx.shadowBlur = 44;
+  ctx.shadowOffsetY = 18;
+  ctx.fillStyle = '#FFFFFF';
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, cardRadius);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.lineWidth = 2;
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, cardRadius);
+  ctx.stroke();
+
+  ctx.save();
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, cardRadius);
+  ctx.clip();
+
+  // Header
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(cardX, cardY, cardW, headerH);
+  ctx.fillStyle = '#059669';
+  ctx.fillRect(cardX, cardY, cardW, 14);
+
+  const innerX = cardX + 60;
+  const innerW = cardW - 120;
+  const centerY = cardY + 14 + (headerH - 14) / 2;
+
+  ctx.textBaseline = 'middle';
+  let textStartX = innerX;
+
+  if (logoImg && logoImg.naturalWidth > 0 && logoImg.naturalHeight > 0) {
+    const targetH = 72;
+    const targetW = (logoImg.naturalWidth / logoImg.naturalHeight) * targetH;
+    const logoBoxW = Math.min(targetW, 210);
+    const drawH = (logoBoxW / logoImg.naturalWidth) * logoImg.naturalHeight;
+    ctx.drawImage(logoImg, innerX, centerY - drawH / 2, logoBoxW, drawH);
+
+    const dividerX = innerX + logoBoxW + 26;
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(dividerX, centerY - 30);
+    ctx.lineTo(dividerX, centerY + 30);
+    ctx.stroke();
+
+    textStartX = dividerX + 26;
+  }
+
+  ctx.fillStyle = '#000000';
+  ctx.font = `800 48px ${displayFont}`;
+  ctx.fillText('Delivery', textStartX, centerY + 2);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#047857';
+  ctx.font = `700 26px ${displayFont}`;
+  ctx.fillText('DAILY REPORT', innerX + innerW, centerY - 14);
+
+  ctx.fillStyle = '#475569';
+  ctx.font = `600 24px ${monoFont}`;
+  ctx.fillText(formatDateKeyLabel(dateKey), innerX + innerW, centerY + 22);
+  ctx.textAlign = 'left';
+
+  // Summary strip
+  let cursorY = cardY + headerH;
+  ctx.fillStyle = '#ECFDF5';
+  ctx.fillRect(cardX, cursorY, cardW, summaryH);
+
+  ctx.strokeStyle = '#A7F3D0';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cardX, cursorY);
+  ctx.lineTo(cardX + cardW, cursorY);
+  ctx.moveTo(cardX, cursorY + summaryH);
+  ctx.lineTo(cardX + cardW, cursorY + summaryH);
+  ctx.stroke();
+
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#064E3B';
+  ctx.font = `700 30px ${displayFont}`;
+  ctx.fillText(`Total Deliveries: ${deliveries.length}`, innerX, cursorY + summaryH / 2);
+
+  // Table header
+  cursorY += summaryH;
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(cardX, cursorY, cardW, tableHeaderH);
+
+  const colNo = innerX;
+  const colOutlet = innerX + 76;
+  const colDriver = innerX + 340;
+  const colType = innerX + 670;
+  const colPlate = innerX + 910;
+  const colTime = innerX + innerW;
+
+  ctx.fillStyle = '#E2E8F0';
+  ctx.font = `700 20px ${bodyFont}`;
+  const thY = cursorY + tableHeaderH / 2;
+  ctx.fillText('#', colNo, thY);
+  ctx.fillText('OUTLET', colOutlet, thY);
+  ctx.fillText('DRIVER', colDriver, thY);
+  ctx.fillText('VEHICLE', colType, thY);
+  ctx.fillText('PLATE NO.', colPlate, thY);
+  ctx.textAlign = 'right';
+  ctx.fillText('TIME', colTime, thY);
+  ctx.textAlign = 'left';
+
+  // Rows
+  cursorY += tableHeaderH;
+  deliveries.forEach((item, index) => {
+    const rowTop = cursorY + index * rowH;
+    const rowMid = rowTop + rowH / 2;
+
+    if (index % 2 === 1) {
+      ctx.fillStyle = '#F8FAFC';
+      ctx.fillRect(cardX, rowTop, cardW, rowH);
+    }
+
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cardX, rowTop + rowH);
+    ctx.lineTo(cardX + cardW, rowTop + rowH);
+    ctx.stroke();
+
+    ctx.fillStyle = '#64748B';
+    ctx.font = `600 24px ${monoFont}`;
+    ctx.fillText(String(index + 1).padStart(2, '0'), colNo, rowMid);
+
+    ctx.fillStyle = '#064E3B';
+    ctx.font = `700 26px ${displayFont}`;
+    ctx.fillText(truncateText(ctx, item.outletName, 240), colOutlet, rowMid);
+
+    ctx.fillStyle = '#0F172A';
+    ctx.font = `600 25px ${bodyFont}`;
+    ctx.fillText(truncateText(ctx, item.driverName, 310), colDriver, rowMid);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = `600 24px ${bodyFont}`;
+    ctx.fillText(truncateText(ctx, item.vehicleType, 220), colType, rowMid);
+
+    ctx.fillStyle = '#0F172A';
+    ctx.font = `700 26px ${monoFont}`;
+    ctx.fillText(truncateText(ctx, item.vehicleNumber.toUpperCase(), 210), colPlate, rowMid);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#475569';
+    ctx.font = `600 22px ${monoFont}`;
+    ctx.fillText(formatTimeOnly(item.createdAt), colTime, rowMid);
+    ctx.textAlign = 'left';
+  });
+
+  // Footer
+  const footerY = cardY + cardH - 50;
+  ctx.fillStyle = '#64748B';
+  ctx.font = `600 20px ${monoFont}`;
+  ctx.fillText(`Generated ${formatSlipTimestamp(new Date().toISOString())}`, innerX, footerY);
+
+  ctx.restore();
+  return canvas.toDataURL('image/png', 1.0);
 }

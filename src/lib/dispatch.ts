@@ -31,6 +31,12 @@ export interface GeneratedSlip extends DispatchFormValues {
   createdAt: string;
 }
 
+export interface DateGroup {
+  dateKey: string;
+  label: string;
+  count: number;
+}
+
 export function createSlipId(): string {
   const now = new Date();
   const datePart = [
@@ -51,8 +57,65 @@ export function getLocalDateKey(isoDate: string): string {
   return `${y}-${m}-${d}`;
 }
 
+export function getTodayDateKey(): string {
+  return getLocalDateKey(new Date().toISOString());
+}
+
 export function isToday(isoDate: string): boolean {
-  return getLocalDateKey(isoDate) === getLocalDateKey(new Date().toISOString());
+  return getLocalDateKey(isoDate) === getTodayDateKey();
+}
+
+export function formatDateKeyLabel(dateKey: string): string {
+  if (!dateKey) return '';
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const date = new Date(y, (m || 1) - 1, d || 1);
+  if (Number.isNaN(date.getTime())) return dateKey;
+
+  const formatted = new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+
+  return dateKey === getTodayDateKey() ? `Today · ${formatted}` : formatted;
+}
+
+export function formatDateKeyShort(dateKey: string): string {
+  if (!dateKey) return '';
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const date = new Date(y, (m || 1) - 1, d || 1);
+  if (Number.isNaN(date.getTime())) return dateKey;
+
+  if (dateKey === getTodayDateKey()) {
+    return 'Today';
+  }
+
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+  }).format(date);
+}
+
+export function groupDateCounts(deliveries: GeneratedSlip[]): DateGroup[] {
+  const counts = new Map<string, number>();
+  for (const item of deliveries) {
+    const key = getLocalDateKey(item.createdAt);
+    if (!key) continue;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  const todayKey = getTodayDateKey();
+  if (!counts.has(todayKey)) {
+    counts.set(todayKey, 0);
+  }
+
+  return Array.from(counts.entries())
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([dateKey, count]) => ({
+      dateKey,
+      label: formatDateKeyShort(dateKey),
+      count,
+    }));
 }
 
 export function formatSlipTimestamp(isoDate: string): string {
@@ -110,4 +173,38 @@ export function buildSafeFilename(slip: GeneratedSlip): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
   return `delivery-${outletSlug || 'outlet'}-${plateSlug || 'vehicle'}.png`;
+}
+
+function escapeCsvCell(value: string): string {
+  const escaped = value.replace(/"/g, '""');
+  return `"${escaped}"`;
+}
+
+export function buildDailyCsvContent(
+  deliveries: GeneratedSlip[]
+): string {
+  const headers = [
+    'No',
+    'Outlet Name',
+    'Driver Name',
+    'Vehicle Type',
+    'Vehicle Number',
+    'Time',
+    'Slip ID',
+  ];
+
+  const rows = deliveries.map((item, idx) => [
+    String(idx + 1),
+    item.outletName,
+    item.driverName,
+    item.vehicleType,
+    item.vehicleNumber,
+    formatTimeOnly(item.createdAt),
+    item.id,
+  ]);
+
+  return [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((row) => row.map(escapeCsvCell).join(',')),
+  ].join('\n');
 }

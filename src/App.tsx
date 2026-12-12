@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   ChevronDown,
@@ -27,7 +27,7 @@ const INITIAL_FORM: DispatchFormValues = {
   vehicleNumber: '',
 };
 
-function readTodaysDeliveries(): GeneratedSlip[] {
+function readAllDeliveries(): GeneratedSlip[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_DELIVERIES);
     if (!raw) return [];
@@ -35,7 +35,7 @@ function readTodaysDeliveries(): GeneratedSlip[] {
     if (Array.isArray(parsed)) {
       return parsed.filter(
         (item): item is GeneratedSlip =>
-          Boolean(item && typeof item.createdAt === 'string' && isToday(item.createdAt))
+          Boolean(item && typeof item.id === 'string' && typeof item.createdAt === 'string')
       );
     }
   } catch {
@@ -47,24 +47,24 @@ function readTodaysDeliveries(): GeneratedSlip[] {
 export default function App() {
   const [form, setForm] = useState<DispatchFormValues>(INITIAL_FORM);
   const [generatedSlip, setGeneratedSlip] = useState<GeneratedSlip | null>(null);
-  const [todaysDeliveries, setTodaysDeliveries] = useState<GeneratedSlip[]>(
-    readTodaysDeliveries
-  );
+  const [deliveries, setDeliveries] = useState<GeneratedSlip[]>(readAllDeliveries);
   const [isDeliveriesOpen, setIsDeliveriesOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [logoError, setLogoError] = useState<boolean>(false);
   const outputRef = useRef<HTMLDivElement | null>(null);
 
+  const todaysCount = useMemo(
+    () => deliveries.filter((item) => isToday(item.createdAt)).length,
+    [deliveries]
+  );
+
   useEffect(() => {
     try {
-      localStorage.setItem(
-        STORAGE_KEY_DELIVERIES,
-        JSON.stringify(todaysDeliveries)
-      );
+      localStorage.setItem(STORAGE_KEY_DELIVERIES, JSON.stringify(deliveries));
     } catch {
       // Ignore storage write error
     }
-  }, [todaysDeliveries]);
+  }, [deliveries]);
 
   function handleFieldChange(field: keyof DispatchFormValues, value: string) {
     setForm((prev) => ({
@@ -103,10 +103,7 @@ export default function App() {
     };
 
     setGeneratedSlip(newSlip);
-    setTodaysDeliveries((prev) => [
-      newSlip,
-      ...prev.filter((item) => isToday(item.createdAt)),
-    ]);
+    setDeliveries((prev) => [newSlip, ...prev]);
     setErrorMessage('');
 
     if (window.innerWidth < 1024 && outputRef.current) {
@@ -128,11 +125,7 @@ export default function App() {
   }
 
   function handleDeleteDelivery(id: string) {
-    setTodaysDeliveries((prev) => prev.filter((item) => item.id !== id));
-  }
-
-  function handleClearDeliveries() {
-    setTodaysDeliveries([]);
+    setDeliveries((prev) => prev.filter((item) => item.id !== id));
   }
 
   return (
@@ -156,7 +149,7 @@ export default function App() {
                 />
               </>
             )}
-            <span className="text-lg font-extrabold tracking-tight text-black leading-none whitespace-nowrap sm:text-xl">
+            <span className="font-display text-lg font-extrabold tracking-tight text-black leading-none whitespace-nowrap sm:text-xl">
               Delivery
             </span>
           </a>
@@ -167,9 +160,9 @@ export default function App() {
             className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 whitespace-nowrap shrink-0 sm:text-sm"
           >
             <ClipboardList className="h-4 w-4 shrink-0 text-emerald-600" />
-            <span className="sm:hidden">Today ({todaysDeliveries.length})</span>
+            <span className="sm:hidden">Today ({todaysCount})</span>
             <span className="hidden sm:inline">
-              Today&apos;s Deliveries ({todaysDeliveries.length})
+              Today&apos;s Deliveries ({todaysCount})
             </span>
           </button>
         </div>
@@ -332,11 +325,10 @@ export default function App() {
 
       <TodaysDeliveriesModal
         isOpen={isDeliveriesOpen}
-        deliveries={todaysDeliveries}
+        deliveries={deliveries}
         onClose={() => setIsDeliveriesOpen(false)}
         onSelect={handleSelectDelivery}
         onDelete={handleDeleteDelivery}
-        onClearAll={handleClearDeliveries}
       />
     </div>
   );

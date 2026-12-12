@@ -1,5 +1,15 @@
-import { Trash2, X } from 'lucide-react';
-import { formatTimeOnly, type GeneratedSlip } from '../lib/dispatch';
+import { useEffect, useMemo, useState } from 'react';
+import { Calendar, Download, FileSpreadsheet, Trash2, X } from 'lucide-react';
+import {
+  buildDailyCsvContent,
+  formatDateKeyLabel,
+  formatTimeOnly,
+  getLocalDateKey,
+  getTodayDateKey,
+  groupDateCounts,
+  type GeneratedSlip,
+} from '../lib/dispatch';
+import { generateDailyReportPngDataUrl } from '../lib/slipCanvas';
 
 interface TodaysDeliveriesModalProps {
   isOpen: boolean;
@@ -7,7 +17,6 @@ interface TodaysDeliveriesModalProps {
   onClose: () => void;
   onSelect: (slip: GeneratedSlip) => void;
   onDelete: (id: string) => void;
-  onClearAll: () => void;
 }
 
 export function TodaysDeliveriesModal({
@@ -16,67 +25,152 @@ export function TodaysDeliveriesModal({
   onClose,
   onSelect,
   onDelete,
-  onClearAll,
 }: TodaysDeliveriesModalProps) {
+  const [selectedDate, setSelectedDate] = useState<string>(getTodayDateKey);
+  const [isDownloadingPng, setIsDownloadingPng] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedDate(getTodayDateKey());
+    }
+  }, [isOpen]);
+
+  const dateGroups = useMemo(() => groupDateCounts(deliveries), [deliveries]);
+
+  const selectedDeliveries = useMemo(
+    () =>
+      deliveries.filter(
+        (item) => getLocalDateKey(item.createdAt) === selectedDate
+      ),
+    [deliveries, selectedDate]
+  );
+
   if (!isOpen) return null;
+
+  async function handleDownloadReportPng() {
+    if (selectedDeliveries.length === 0) return;
+    setIsDownloadingPng(true);
+    try {
+      const dataUrl = await generateDailyReportPngDataUrl(
+        selectedDate,
+        selectedDeliveries
+      );
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = `deliveries-${selectedDate}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } finally {
+      setIsDownloadingPng(false);
+    }
+  }
+
+  function handleDownloadCsv() {
+    if (selectedDeliveries.length === 0) return;
+    const csv = buildDailyCsvContent(selectedDeliveries);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `deliveries-${selectedDate}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="todays-deliveries-title"
+      aria-labelledby="deliveries-modal-title"
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-xs sm:items-center sm:p-4"
     >
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
 
-      <div className="relative z-10 flex max-h-[85vh] w-full flex-col rounded-t-2xl border border-slate-200 bg-white shadow-xl sm:max-w-lg sm:rounded-2xl">
-        {/* Grab handle on mobile */}
+      <div className="relative z-10 flex max-h-[88vh] w-full flex-col rounded-t-2xl border border-slate-200 bg-white shadow-xl sm:max-w-xl sm:rounded-2xl">
+        {/* Mobile grab handle */}
         <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-slate-300 sm:hidden" />
 
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-6 sm:py-4">
-          <div className="flex items-baseline gap-2.5">
+        {/* Modal Header */}
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="min-w-0">
             <h2
-              id="todays-deliveries-title"
+              id="deliveries-modal-title"
               className="text-base font-bold text-slate-900 sm:text-lg"
             >
-              Today&apos;s Deliveries
+              Deliveries by Date
             </h2>
-            <span className="text-xs font-medium text-slate-500 font-mono-plate">
-              {deliveries.length} total
-            </span>
+            <p className="mt-0.5 text-xs font-medium text-slate-500">
+              {formatDateKeyLabel(selectedDate)} · {selectedDeliveries.length}{' '}
+              {selectedDeliveries.length === 1 ? 'delivery' : 'deliveries'}
+            </p>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            {deliveries.length > 0 && (
-              <button
-                type="button"
-                onClick={onClearAll}
-                className="inline-flex min-h-[40px] items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 whitespace-nowrap"
-              >
-                Clear All
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Date Picker & Date-Wise Tabs */}
+        <div className="border-b border-slate-100 bg-slate-50/70 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="delivery-date-picker"
+              className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 whitespace-nowrap"
             >
-              <X className="h-5 w-5" />
-            </button>
+              <Calendar className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Date</span>
+            </label>
+            <input
+              id="delivery-date-picker"
+              type="date"
+              value={selectedDate}
+              onChange={(e) => {
+                if (e.target.value) setSelectedDate(e.target.value);
+              }}
+              className="min-h-[40px] flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-900 font-mono-plate focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+            />
+          </div>
+
+          <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-1">
+            {dateGroups.map((group) => {
+              const active = group.dateKey === selectedDate;
+              return (
+                <button
+                  key={group.dateKey}
+                  type="button"
+                  onClick={() => setSelectedDate(group.dateKey)}
+                  className={`min-h-[36px] shrink-0 rounded-lg border px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    active
+                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-100'
+                  }`}
+                >
+                  {group.label} ({group.count})
+                </button>
+              );
+            })}
           </div>
         </div>
 
+        {/* Delivery List for Selected Date */}
         <div className="flex-1 overflow-y-auto px-4 py-2 sm:px-6">
-          {deliveries.length === 0 ? (
+          {selectedDeliveries.length === 0 ? (
             <div className="py-12 text-center">
               <p className="text-sm font-medium text-slate-500">
-                No deliveries generated today.
+                No deliveries recorded on this date.
               </p>
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {deliveries.map((item) => (
+              {selectedDeliveries.map((item, idx) => (
                 <li
                   key={item.id}
                   className="flex items-center justify-between gap-3 py-3.5"
@@ -90,13 +184,16 @@ export function TodaysDeliveriesModal({
                     className="min-w-0 flex-1 text-left transition-opacity hover:opacity-80"
                   >
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-slate-900">
+                      <span className="text-xs font-mono-plate text-slate-400">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
                       <span>{item.outletName}</span>
                       <span aria-hidden="true" className="text-slate-300">
                         ·
                       </span>
                       <span className="font-mono-plate">{item.vehicleNumber}</span>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-6 text-xs text-slate-500">
                       <span>{item.driverName}</span>
                       <span aria-hidden="true">·</span>
                       <span>{item.vehicleType}</span>
@@ -120,6 +217,34 @@ export function TodaysDeliveriesModal({
             </ul>
           )}
         </div>
+
+        {/* Full-Day Download Actions */}
+        {selectedDeliveries.length > 0 && (
+          <div className="border-t border-slate-100 bg-slate-50/80 px-4 py-3.5 sm:px-6">
+            <div className="grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2">
+              <button
+                type="button"
+                onClick={handleDownloadReportPng}
+                disabled={isDownloadingPng}
+                className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 whitespace-nowrap sm:text-sm"
+              >
+                <Download className="h-4 w-4 shrink-0" />
+                <span>
+                  {isDownloadingPng ? 'Preparing...' : 'Download PNG'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDownloadCsv}
+                className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 whitespace-nowrap sm:text-sm"
+              >
+                <FileSpreadsheet className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>Download CSV</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
