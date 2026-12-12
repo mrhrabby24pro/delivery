@@ -230,21 +230,34 @@ export function formatDriverPlainText(driverName: string): string {
   return hasBB ? `${baseName}\u1D2E\u1D2E` : baseName;
 }
 
+export function formatOutletsBoldWhatsapp(
+  outletNames: string[],
+  fallbackName?: string
+): string {
+  const list =
+    outletNames.length > 0
+      ? outletNames
+      : normalizeOutletNames(undefined, fallbackName);
+  if (list.length === 0) {
+    const clean = fallbackName?.trim() ?? '';
+    return clean ? `*${clean}* ✅` : '';
+  }
+  return list.map((name) => `*${name}* ✅`).join(', ');
+}
+
 export function formatWhatsappMessage(slip: GeneratedSlip): string {
   const outlets =
     slip.outletNames.length > 0
       ? slip.outletNames
       : normalizeOutletNames(undefined, slip.outletName);
-  const cleanOutlet = formatOutletsWithCheck(outlets, slip.outletName);
-  const outletFieldLabel = outlets.length > 1 ? 'Outlet Names' : 'Outlet Name';
+  const boldOutletHeader = formatOutletsBoldWhatsapp(outlets, slip.outletName);
   const cleanDriver = formatDriverPlainText(slip.driverName);
   const cleanType = slip.vehicleType.trim();
   const cleanNumber = slip.vehicleNumber.trim().toUpperCase();
 
   return [
-    '*DELIVERY DISPATCH*',
+    boldOutletHeader,
     '--------------------------------',
-    `*${outletFieldLabel}:* ${cleanOutlet}`,
     `*Driver Name:* ${cleanDriver}`,
     `*Vehicle Type:* ${cleanType}`,
     `*Vehicle Number:* ${cleanNumber}`,

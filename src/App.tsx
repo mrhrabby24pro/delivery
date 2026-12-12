@@ -8,7 +8,6 @@ import {
   X,
 } from 'lucide-react';
 import { MultiOutletSelect } from './components/MultiOutletSelect';
-import { SlipImagePreview } from './components/SlipImagePreview';
 import { TodaysDeliveriesModal } from './components/TodaysDeliveriesModal';
 import { WhatsappMessageCard } from './components/WhatsappMessageCard';
 import {
@@ -46,6 +45,10 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [logoError, setLogoError] = useState<boolean>(false);
   const outputRef = useRef<HTMLDivElement | null>(null);
+  const paksuAutoRef = useRef<{ vehicleType: boolean; vehicleNumber: boolean }>({
+    vehicleType: false,
+    vehicleNumber: false,
+  });
 
   useEffect(() => {
     const unsubscribe = subscribeToDeliveries(
@@ -83,10 +86,19 @@ export default function App() {
     field: 'driverName' | 'vehicleType' | 'vehicleNumber',
     value: string
   ) {
+    if (field === 'vehicleType') {
+      paksuAutoRef.current.vehicleType = false;
+    } else if (field === 'vehicleNumber') {
+      paksuAutoRef.current.vehicleNumber = false;
+    }
+
     setForm((prev) => {
       if (field === 'driverName') {
-        const normalized = value.trim().toLowerCase();
-        if (normalized === 'paksu' || normalized === 'pasu') {
+        const wasPaksu = isPaksuDriver(prev.driverName);
+        const nowPaksu = isPaksuDriver(value);
+
+        if (nowPaksu && !wasPaksu) {
+          paksuAutoRef.current = { vehicleType: true, vehicleNumber: true };
           return {
             ...prev,
             driverName: value,
@@ -94,6 +106,22 @@ export default function App() {
             vehicleNumber: 'BQM3579',
           };
         }
+
+        if (wasPaksu && !nowPaksu) {
+          const shouldClearType =
+            paksuAutoRef.current.vehicleType || prev.vehicleType === 'Pickup 4x4';
+          const shouldClearNumber =
+            paksuAutoRef.current.vehicleNumber ||
+            prev.vehicleNumber.trim().toUpperCase() === 'BQM3579';
+          paksuAutoRef.current = { vehicleType: false, vehicleNumber: false };
+          return {
+            ...prev,
+            driverName: value,
+            vehicleType: shouldClearType ? '' : prev.vehicleType,
+            vehicleNumber: shouldClearNumber ? '' : prev.vehicleNumber,
+          };
+        }
+
         return { ...prev, driverName: value };
       }
 
@@ -145,6 +173,7 @@ export default function App() {
         setSelectedSlipId(created.id);
       }
       setForm(INITIAL_FORM);
+      paksuAutoRef.current = { vehicleType: false, vehicleNumber: false };
 
       if (window.innerWidth < 1024 && outputRef.current) {
         window.setTimeout(() => {
@@ -159,6 +188,11 @@ export default function App() {
   }
 
   function handleStartEdit(slip: GeneratedSlip) {
+    const isPaksu = isPaksuDriver(slip.driverName);
+    paksuAutoRef.current = {
+      vehicleType: isPaksu && slip.vehicleType === 'Pickup 4x4',
+      vehicleNumber: isPaksu && slip.vehicleNumber.trim().toUpperCase() === 'BQM3579',
+    };
     setEditingId(slip.id);
     setForm({
       outletNames:
@@ -176,12 +210,14 @@ export default function App() {
     setEditingId(null);
     setForm(INITIAL_FORM);
     setErrorMessage('');
+    paksuAutoRef.current = { vehicleType: false, vehicleNumber: false };
   }
 
   function handleResetForm() {
     setEditingId(null);
     setForm(INITIAL_FORM);
     setErrorMessage('');
+    paksuAutoRef.current = { vehicleType: false, vehicleNumber: false };
   }
 
   function handleSelectDelivery(slip: GeneratedSlip) {
@@ -211,8 +247,8 @@ export default function App() {
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-modern-canvas text-slate-900">
-      {/* Clean Mobile-First Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+      {/* Clean Fixed Mobile-First Header */}
+      <header className="fixed top-0 right-0 left-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <a href="#top" className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             {!logoError && (
@@ -251,7 +287,7 @@ export default function App() {
 
       <main
         id="top"
-        className="mx-auto w-full max-w-6xl flex-1 px-3.5 py-4 sm:px-6 sm:py-10"
+        className="mx-auto w-full max-w-6xl flex-1 px-3.5 pt-20 pb-6 sm:px-6 sm:pt-24 sm:pb-10"
       >
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-8">
           {/* Left Column: 4 Boxes + Generate / Update Button */}
@@ -410,20 +446,17 @@ export default function App() {
             </form>
           </section>
 
-          {/* Right Column: Generated Output */}
+          {/* Right Column: Generated WhatsApp Output */}
           <div ref={outputRef} className="space-y-5 sm:space-y-6 lg:col-span-7">
             {activeSlip ? (
-              <>
-                <WhatsappMessageCard slip={activeSlip} />
-                <SlipImagePreview slip={activeSlip} />
-              </>
+              <WhatsappMessageCard slip={activeSlip} />
             ) : (
               <section className="flex min-h-[200px] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300/90 bg-white/75 px-5 py-7 text-center backdrop-blur-sm sm:min-h-[260px]">
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
                   <FileText className="h-5 w-5" />
                 </div>
                 <p className="mt-3 text-sm font-semibold text-slate-800">
-                  WhatsApp &amp; Image Preview
+                  WhatsApp Text Preview
                 </p>
               </section>
             )}

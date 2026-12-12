@@ -33,6 +33,35 @@ export function WhatsappMessageCard({ slip }: WhatsappMessageCardProps) {
     }
   }
 
+  function renderFormattedLine(line: string, lineIndex: number) {
+    const parts = line.split(/(\*[^*]+\*)/g);
+    return (
+      <div key={lineIndex}>
+        {parts.map((part, partIdx) => {
+          const isBold = part.startsWith('*') && part.endsWith('*') && part.length > 2;
+          const text = isBold ? part.slice(1, -1) : part;
+          const bbSegments = text.split('\u1D2E\u1D2E');
+          const content = bbSegments.map((seg, segIdx) => (
+            <span key={segIdx}>
+              {seg}
+              {segIdx < bbSegments.length - 1 && (
+                <sup className="ml-0.5 text-[0.72em] font-bold">BB</sup>
+              )}
+            </span>
+          ));
+
+          return isBold ? (
+            <strong key={partIdx} className="font-bold text-slate-950">
+              {content}
+            </strong>
+          ) : (
+            <span key={partIdx}>{content}</span>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <section
       id="whatsapp-output"
@@ -41,16 +70,9 @@ export function WhatsappMessageCard({ slip }: WhatsappMessageCardProps) {
       <h3 className="text-base font-semibold text-slate-900">WhatsApp Text</h3>
 
       <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/90 p-3.5 sm:mt-3.5 sm:p-4">
-        <pre className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-slate-800 select-all sm:text-sm">
-          {message.split('\u1D2E\u1D2E').map((segment, index, arr) => (
-            <span key={index}>
-              {segment}
-              {index < arr.length - 1 && (
-                <sup className="ml-0.5 text-[0.72em] font-bold">BB</sup>
-              )}
-            </span>
-          ))}
-        </pre>
+        <div className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-slate-800 select-all sm:text-sm">
+          {message.split('\n').map((line, index) => renderFormattedLine(line, index))}
+        </div>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2 sm:gap-3">
