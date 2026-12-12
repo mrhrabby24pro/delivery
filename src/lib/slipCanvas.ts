@@ -5,6 +5,7 @@ import {
   formatOutletSummary,
   formatSlipTimestamp,
   formatTimeOnly,
+  splitDriverNameBB,
   type GeneratedSlip,
 } from './dispatch';
 
@@ -84,6 +85,46 @@ function wrapText(
   lines.push(currentLine);
 
   return lines.map((line) => truncateText(ctx, line, maxWidth));
+}
+
+function drawDriverWithBB(
+  ctx: CanvasRenderingContext2D,
+  driverName: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  fontSize: number,
+  fontFamily: string,
+  textColor: string,
+  maxLines = 2
+) {
+  const { baseName, hasBB } = splitDriverNameBB(driverName);
+  const supSize = Math.round(fontSize * 0.52);
+
+  if (!hasBB) {
+    ctx.fillStyle = textColor;
+    ctx.font = `700 ${fontSize}px ${fontFamily}`;
+    const lines = wrapText(ctx, baseName, maxWidth, maxLines);
+    lines.forEach((line, idx) => {
+      ctx.fillText(line, x, y + idx * Math.round(fontSize * 1.28));
+    });
+    return;
+  }
+
+  ctx.font = `700 ${supSize}px ${fontFamily}`;
+  const supWidth = ctx.measureText('BB').width + 4;
+  ctx.font = `700 ${fontSize}px ${fontFamily}`;
+  const displayBase = truncateText(ctx, baseName, maxWidth - supWidth);
+  const baseWidth = ctx.measureText(displayBase).width;
+
+  ctx.fillStyle = textColor;
+  ctx.fillText(displayBase, x, y);
+
+  ctx.save();
+  ctx.textBaseline = 'top';
+  ctx.font = `700 ${supSize}px ${fontFamily}`;
+  ctx.fillText('BB', x + baseWidth + 4, y - Math.round(fontSize * 0.14));
+  ctx.restore();
 }
 
 async function loadBundledLogo(): Promise<HTMLImageElement | null> {
@@ -268,12 +309,17 @@ export async function renderSlipToCanvas(
   ctx.font = `700 22px ${bodyFont}`;
   ctx.fillText('DRIVER NAME', innerX + 44, cursorY + 38);
 
-  ctx.fillStyle = '#0F172A';
-  ctx.font = `700 50px ${displayFont}`;
-  const driverLines = wrapText(ctx, slip.driverName, innerW - 88, 2);
-  driverLines.forEach((line, idx) => {
-    ctx.fillText(line, innerX + 44, cursorY + 100 + idx * 64);
-  });
+  drawDriverWithBB(
+    ctx,
+    slip.driverName,
+    innerX + 44,
+    cursorY + 100,
+    innerW - 88,
+    50,
+    displayFont,
+    '#0F172A',
+    2
+  );
 
   // 6. Vehicle Type Section
   cursorY += driverBoxH + 40;
@@ -500,14 +546,29 @@ function renderA4DailyPageToCanvas(
       ctx.fillText(outletLines[1], colOutlet, rowMid + 16);
     }
 
+    const { baseName: driverBase, hasBB: driverHasBB } = splitDriverNameBB(
+      item.driverName
+    );
     ctx.fillStyle = '#0F172A';
-    ctx.font = `600 25px ${bodyFont}`;
-    const driverLines = wrapText(ctx, item.driverName, 410, 2);
-    if (driverLines.length === 1) {
-      ctx.fillText(driverLines[0], colDriver, rowMid);
+    if (driverHasBB) {
+      const supSize = 14;
+      ctx.font = `700 ${supSize}px ${bodyFont}`;
+      const supW = ctx.measureText('BB').width + 3;
+      ctx.font = `600 25px ${bodyFont}`;
+      const cleanDriver = truncateText(ctx, driverBase, 410 - supW);
+      const baseW = ctx.measureText(cleanDriver).width;
+      ctx.fillText(cleanDriver, colDriver, rowMid);
+      ctx.font = `700 ${supSize}px ${bodyFont}`;
+      ctx.fillText('BB', colDriver + baseW + 3, rowMid - 10);
     } else {
-      ctx.fillText(driverLines[0], colDriver, rowMid - 16);
-      ctx.fillText(driverLines[1], colDriver, rowMid + 16);
+      ctx.font = `600 25px ${bodyFont}`;
+      const driverLines = wrapText(ctx, driverBase, 410, 2);
+      if (driverLines.length === 1) {
+        ctx.fillText(driverLines[0], colDriver, rowMid);
+      } else {
+        ctx.fillText(driverLines[0], colDriver, rowMid - 16);
+        ctx.fillText(driverLines[1], colDriver, rowMid + 16);
+      }
     }
 
     ctx.fillStyle = '#334155';

@@ -13,6 +13,7 @@ import {
   getLocalDateKey,
   getTodayDateKey,
   groupDateCounts,
+  splitDriverNameBB,
   type GeneratedSlip,
 } from '../lib/dispatch';
 import {
@@ -22,6 +23,7 @@ import {
 
 interface TodaysDeliveriesModalProps {
   isOpen: boolean;
+  isLoading?: boolean;
   deliveries: GeneratedSlip[];
   onClose: () => void;
   onSelect: (slip: GeneratedSlip) => void;
@@ -31,6 +33,7 @@ interface TodaysDeliveriesModalProps {
 
 export function TodaysDeliveriesModal({
   isOpen,
+  isLoading = false,
   deliveries,
   onClose,
   onSelect,
@@ -180,7 +183,13 @@ export function TodaysDeliveriesModal({
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 py-2 sm:px-6">
-          {selectedDeliveries.length === 0 ? (
+          {isLoading ? (
+            <div className="py-12 text-center">
+              <p className="text-sm font-medium text-slate-500">
+                Loading deliveries...
+              </p>
+            </div>
+          ) : selectedDeliveries.length === 0 ? (
             <div className="py-12 text-center">
               <p className="text-sm font-medium text-slate-500">
                 No deliveries recorded on this date.
@@ -212,7 +221,23 @@ export function TodaysDeliveriesModal({
                       <span className="font-mono-plate">{item.vehicleNumber}</span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-6 text-xs text-slate-500">
-                      <span>{item.driverName}</span>
+                      <span>
+                        {(() => {
+                          const { baseName, hasBB } = splitDriverNameBB(
+                            item.driverName
+                          );
+                          return (
+                            <>
+                              {baseName}
+                              {hasBB && (
+                                <sup className="ml-0.5 text-[0.7em] font-bold text-slate-700">
+                                  BB
+                                </sup>
+                              )}
+                            </>
+                          );
+                        })()}
+                      </span>
                       <span aria-hidden="true">·</span>
                       <span>{item.vehicleType}</span>
                       <span aria-hidden="true">·</span>

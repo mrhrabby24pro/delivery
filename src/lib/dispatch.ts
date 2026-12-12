@@ -191,6 +191,30 @@ export function formatTimeOnly(isoDate: string): string {
   }).format(date);
 }
 
+export function isPaksuDriver(driverName: string): boolean {
+  const clean = driverName
+    .replace(/\u1D2E/g, '')
+    .trim()
+    .toLowerCase();
+  return clean === 'paksu' || clean === 'pasu';
+}
+
+export function splitDriverNameBB(driverName: string): {
+  baseName: string;
+  hasBB: boolean;
+} {
+  const cleaned = driverName.replace(/\u1D2E+/g, '').trim();
+  return {
+    baseName: cleaned,
+    hasBB: isPaksuDriver(cleaned),
+  };
+}
+
+export function formatDriverPlainText(driverName: string): string {
+  const { baseName, hasBB } = splitDriverNameBB(driverName);
+  return hasBB ? `${baseName}\u1D2E\u1D2E` : baseName;
+}
+
 export function formatWhatsappMessage(slip: GeneratedSlip): string {
   const outlets =
     slip.outletNames.length > 0
@@ -198,7 +222,7 @@ export function formatWhatsappMessage(slip: GeneratedSlip): string {
       : normalizeOutletNames(undefined, slip.outletName);
   const cleanOutlet = formatOutletSummary(outlets) || slip.outletName.trim();
   const outletFieldLabel = outlets.length > 1 ? 'Outlet Names' : 'Outlet Name';
-  const cleanDriver = slip.driverName.trim();
+  const cleanDriver = formatDriverPlainText(slip.driverName);
   const cleanType = slip.vehicleType.trim();
   const cleanNumber = slip.vehicleNumber.trim().toUpperCase();
 
@@ -248,7 +272,7 @@ export function buildDailyCsvContent(deliveries: GeneratedSlip[]): string {
     item.outletNames.length > 0
       ? item.outletNames.join(', ')
       : item.outletName,
-    item.driverName,
+    formatDriverPlainText(item.driverName),
     item.vehicleType,
     item.vehicleNumber,
     formatTimeOnly(item.createdAt),

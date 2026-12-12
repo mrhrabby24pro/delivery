@@ -42,7 +42,14 @@ export function WhatsappMessageCard({ slip }: WhatsappMessageCardProps) {
 
       <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/90 p-3.5 sm:mt-3.5 sm:p-4">
         <pre className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-slate-800 select-all sm:text-sm">
-          {message}
+          {message.split('\u1D2E\u1D2E').map((segment, index, arr) => (
+            <span key={index}>
+              {segment}
+              {index < arr.length - 1 && (
+                <sup className="ml-0.5 text-[0.72em] font-bold">BB</sup>
+              )}
+            </span>
+          ))}
         </pre>
       </div>
 
