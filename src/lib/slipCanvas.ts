@@ -101,10 +101,9 @@ export async function ensureSlipFontsLoaded(): Promise<void> {
   if (typeof document === 'undefined' || !('fonts' in document)) return;
   try {
     await Promise.allSettled([
-      document.fonts.load('600 28px "Manrope"'),
-      document.fonts.load('700 44px "Manrope"'),
-      document.fonts.load('700 54px "Outfit"'),
-      document.fonts.load('800 54px "Outfit"'),
+      document.fonts.load('600 28px "Poppins"'),
+      document.fonts.load('700 44px "Poppins"'),
+      document.fonts.load('800 54px "Poppins"'),
       document.fonts.load('700 56px "JetBrains Mono"'),
     ]);
     await document.fonts.ready;
@@ -128,9 +127,9 @@ export async function renderSlipToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const displayFont = '"Outfit", "Manrope", sans-serif';
-  const bodyFont = '"Manrope", sans-serif';
-  const monoFont = '"JetBrains Mono", "Manrope", monospace';
+  const displayFont = '"Poppins", sans-serif';
+  const bodyFont = '"Poppins", sans-serif';
+  const monoFont = '"JetBrains Mono", "Poppins", monospace';
 
   // 1. Modern Subtle Gradient Backdrop
   const bgGrad = ctx.createLinearGradient(0, 0, SLIP_CANVAS_WIDTH, SLIP_CANVAS_HEIGHT);
@@ -354,9 +353,9 @@ export async function generateDailyReportPngDataUrl(
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
 
-  const displayFont = '"Outfit", "Manrope", sans-serif';
-  const bodyFont = '"Manrope", sans-serif';
-  const monoFont = '"JetBrains Mono", "Manrope", monospace';
+  const displayFont = '"Poppins", sans-serif';
+  const bodyFont = '"Poppins", sans-serif';
+  const monoFont = '"JetBrains Mono", "Poppins", monospace';
 
   // Backdrop
   const bgGrad = ctx.createLinearGradient(0, 0, width, height);

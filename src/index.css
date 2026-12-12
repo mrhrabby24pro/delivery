@@ -2,8 +2,8 @@
 
 @layer base {
   :root {
-    --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
-    --font-display: "Outfit", "Manrope", system-ui, sans-serif;
+    --font-sans: "Poppins", system-ui, -apple-system, sans-serif;
+    --font-display: "Poppins", system-ui, -apple-system, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   }
 
