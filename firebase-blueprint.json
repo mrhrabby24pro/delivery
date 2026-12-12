@@ -1,0 +1,104 @@
+{
+  "entities": {
+    "Delivery": {
+      "title": "Delivery",
+      "description": "A shared outlet driver and vehicle dispatch record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique delivery slip reference ID.",
+          "minLength": 10,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "outletName": {
+          "type": "string",
+          "description": "Selected outlet name.",
+          "enum": [
+            "Glomac",
+            "Putrajaya",
+            "Setiwangsa",
+            "Wangsa Maju",
+            "Permaisuri",
+            "Hulu Langat",
+            "Box Park",
+            "KL Sentral",
+            "Tunjong"
+          ],
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "driverName": {
+          "type": "string",
+          "description": "Driver full name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "vehicleType": {
+          "type": "string",
+          "description": "Selected delivery vehicle type.",
+          "enum": [
+            "Motorcycle",
+            "Car",
+            "Pickup 4x4",
+            "Van 7 Feet",
+            "Van 9 Feet",
+            "Lori"
+          ],
+          "minLength": 2,
+          "maxLength": 30
+        },
+        "vehicleNumber": {
+          "type": "string",
+          "description": "Vehicle registration plate number.",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Local YYYY-MM-DD date key for daily grouping.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO-8601 creation timestamp string.",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recorded on creation and updates."
+        }
+      },
+      "required": [
+        "id",
+        "outletName",
+        "driverName",
+        "vehicleType",
+        "vehicleNumber",
+        "dateKey",
+        "createdAt",
+        "serverCreatedAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/deliveries/{deliveryId}": {
+      "schema": {
+        "$ref": "#/entities/Delivery"
+      },
+      "description": "Shared real-time collection of outlet dispatch deliveries."
+    }
+  }
+}

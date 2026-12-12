@@ -1,0 +1,122 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOutlet(val) {
+      return val is string && val in [
+        'Glomac',
+        'Putrajaya',
+        'Setiwangsa',
+        'Wangsa Maju',
+        'Permaisuri',
+        'Hulu Langat',
+        'Box Park',
+        'KL Sentral',
+        'Tunjong'
+      ];
+    }
+
+    function isValidVehicleType(val) {
+      return val is string && val in [
+        'Motorcycle',
+        'Car',
+        'Pickup 4x4',
+        'Van 7 Feet',
+        'Van 9 Feet',
+        'Lori'
+      ];
+    }
+
+    function isValidDelivery(data, deliveryId) {
+      return data.keys().hasAll([
+          'id',
+          'outletName',
+          'driverName',
+          'vehicleType',
+          'vehicleNumber',
+          'dateKey',
+          'createdAt',
+          'serverCreatedAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'outletName',
+          'driverName',
+          'vehicleType',
+          'vehicleNumber',
+          'dateKey',
+          'createdAt',
+          'serverCreatedAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == deliveryId
+        && data.id.size() >= 10
+        && data.id.size() <= 32
+        && isValidOutlet(data.outletName)
+        && data.driverName is string
+        && data.driverName.size() >= 1
+        && data.driverName.size() <= 120
+        && isValidVehicleType(data.vehicleType)
+        && data.vehicleNumber is string
+        && data.vehicleNumber.size() >= 2
+        && data.vehicleNumber.size() <= 24
+        && data.dateKey is string
+        && data.dateKey.size() == 10
+        && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.createdAt is string
+        && data.createdAt.size() >= 10
+        && data.createdAt.size() <= 40
+        && data.serverCreatedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /deliveries/{deliveryId} {
+      allow get: if isValidId(deliveryId);
+      allow list: if request.query.limit <= 200;
+
+      allow create: if isValidId(deliveryId)
+        && isValidDelivery(incoming(), deliveryId)
+        && incoming().serverCreatedAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(deliveryId)
+        && isValidDelivery(incoming(), deliveryId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().serverCreatedAt == existing().serverCreatedAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'outletName',
+          'driverName',
+          'vehicleType',
+          'vehicleNumber',
+          'dateKey',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(deliveryId);
+    }
+  }
+}

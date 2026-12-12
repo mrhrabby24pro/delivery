@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Calendar, Download, FileSpreadsheet, Trash2, X } from 'lucide-react';
+import {
+  Calendar,
+  Download,
+  FileSpreadsheet,
+  Pencil,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   buildDailyCsvContent,
   formatDateKeyLabel,
@@ -16,6 +23,7 @@ interface TodaysDeliveriesModalProps {
   deliveries: GeneratedSlip[];
   onClose: () => void;
   onSelect: (slip: GeneratedSlip) => void;
+  onEdit: (slip: GeneratedSlip) => void;
   onDelete: (id: string) => void;
 }
 
@@ -24,6 +32,7 @@ export function TodaysDeliveriesModal({
   deliveries,
   onClose,
   onSelect,
+  onEdit,
   onDelete,
 }: TodaysDeliveriesModalProps) {
   const [selectedDate, setSelectedDate] = useState<string>(getTodayDateKey);
@@ -90,10 +99,8 @@ export function TodaysDeliveriesModal({
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
 
       <div className="relative z-10 flex max-h-[88vh] w-full flex-col rounded-t-2xl border border-slate-200 bg-white shadow-xl sm:max-w-xl sm:rounded-2xl">
-        {/* Mobile grab handle */}
         <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-slate-300 sm:hidden" />
 
-        {/* Modal Header */}
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4">
           <div className="min-w-0">
             <h2
@@ -118,7 +125,6 @@ export function TodaysDeliveriesModal({
           </button>
         </div>
 
-        {/* Date Picker & Date-Wise Tabs */}
         <div className="border-b border-slate-100 bg-slate-50/70 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2">
             <label
@@ -160,7 +166,6 @@ export function TodaysDeliveriesModal({
           </div>
         </div>
 
-        {/* Delivery List for Selected Date */}
         <div className="flex-1 overflow-y-auto px-4 py-2 sm:px-6">
           {selectedDeliveries.length === 0 ? (
             <div className="py-12 text-center">
@@ -173,7 +178,7 @@ export function TodaysDeliveriesModal({
               {selectedDeliveries.map((item, idx) => (
                 <li
                   key={item.id}
-                  className="flex items-center justify-between gap-3 py-3.5"
+                  className="flex items-center justify-between gap-2 py-3.5"
                 >
                   <button
                     type="button"
@@ -204,21 +209,34 @@ export function TodaysDeliveriesModal({
                     </div>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => onDelete(item.id)}
-                    aria-label="Remove delivery"
-                    className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-rose-600"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onEdit(item);
+                        onClose();
+                      }}
+                      aria-label="Edit delivery"
+                      className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onDelete(item.id)}
+                      aria-label="Remove delivery"
+                      className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-100 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
           )}
         </div>
 
-        {/* Full-Day Download Actions */}
         {selectedDeliveries.length > 0 && (
           <div className="border-t border-slate-100 bg-slate-50/80 px-4 py-3.5 sm:px-6">
             <div className="grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2">
