@@ -8,6 +8,7 @@ export const OUTLETS = [
   'Box Park',
   'KL Sentral',
   'Tunjong',
+  'Alam Megah',
 ] as const;
 
 export const VEHICLE_TYPES = [
@@ -20,14 +21,19 @@ export const VEHICLE_TYPES = [
 ] as const;
 
 export interface DispatchFormValues {
-  outletName: string;
+  outletNames: string[];
   driverName: string;
   vehicleType: string;
   vehicleNumber: string;
 }
 
-export interface GeneratedSlip extends DispatchFormValues {
+export interface GeneratedSlip {
   id: string;
+  outletName: string;
+  outletNames: string[];
+  driverName: string;
+  vehicleType: string;
+  vehicleNumber: string;
   createdAt: string;
 }
 
@@ -35,6 +41,44 @@ export interface DateGroup {
   dateKey: string;
   label: string;
   count: number;
+}
+
+export function normalizeOutletNames(
+  rawList?: unknown,
+  rawSingle?: unknown
+): string[] {
+  const validSet = new Set<string>(OUTLETS);
+
+  if (Array.isArray(rawList)) {
+    const cleaned = Array.from(
+      new Set(
+        rawList
+          .filter((item): item is string => typeof item === 'string')
+          .map((item) => item.trim())
+          .filter((item) => validSet.has(item))
+      )
+    );
+    if (cleaned.length > 0) return cleaned;
+  }
+
+  if (typeof rawSingle === 'string' && rawSingle.trim()) {
+    const split = Array.from(
+      new Set(
+        rawSingle
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s) => validSet.has(s))
+      )
+    );
+    if (split.length > 0) return split;
+    return [rawSingle.trim()];
+  }
+
+  return [];
+}
+
+export function formatOutletSummary(outletNames: string[]): string {
+  return outletNames.join(', ');
 }
 
 export function createSlipId(): string {
@@ -148,7 +192,12 @@ export function formatTimeOnly(isoDate: string): string {
 }
 
 export function formatWhatsappMessage(slip: GeneratedSlip): string {
-  const cleanOutlet = slip.outletName.trim();
+  const outlets =
+    slip.outletNames.length > 0
+      ? slip.outletNames
+      : normalizeOutletNames(undefined, slip.outletName);
+  const cleanOutlet = formatOutletSummary(outlets) || slip.outletName.trim();
+  const outletFieldLabel = outlets.length > 1 ? 'Outlet Names' : 'Outlet Name';
   const cleanDriver = slip.driverName.trim();
   const cleanType = slip.vehicleType.trim();
   const cleanNumber = slip.vehicleNumber.trim().toUpperCase();
@@ -156,7 +205,7 @@ export function formatWhatsappMessage(slip: GeneratedSlip): string {
   return [
     '*DELIVERY DISPATCH*',
     '--------------------------------',
-    `*Outlet Name:* ${cleanOutlet}`,
+    `*${outletFieldLabel}:* ${cleanOutlet}`,
     `*Driver Name:* ${cleanDriver}`,
     `*Vehicle Type:* ${cleanType}`,
     `*Vehicle Number:* ${cleanNumber}`,
@@ -164,15 +213,18 @@ export function formatWhatsappMessage(slip: GeneratedSlip): string {
 }
 
 export function buildSafeFilename(slip: GeneratedSlip): string {
-  const outletSlug = slip.outletName
+  const firstOutlet = slip.outletNames[0] ?? slip.outletName;
+  const outletSlug = firstOutlet
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
+  const extraCount =
+    slip.outletNames.length > 1 ? `-plus${slip.outletNames.length - 1}` : '';
   const plateSlug = slip.vehicleNumber
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
-  return `delivery-${outletSlug || 'outlet'}-${plateSlug || 'vehicle'}.png`;
+  return `delivery-${outletSlug || 'outlet'}${extraCount}-${plateSlug || 'vehicle'}.png`;
 }
 
 function escapeCsvCell(value: string): string {
@@ -180,12 +232,10 @@ function escapeCsvCell(value: string): string {
   return `"${escaped}"`;
 }
 
-export function buildDailyCsvContent(
-  deliveries: GeneratedSlip[]
-): string {
+export function buildDailyCsvContent(deliveries: GeneratedSlip[]): string {
   const headers = [
     'No',
-    'Outlet Name',
+    'Outlet Names',
     'Driver Name',
     'Vehicle Type',
     'Vehicle Number',
@@ -195,7 +245,9 @@ export function buildDailyCsvContent(
 
   const rows = deliveries.map((item, idx) => [
     String(idx + 1),
-    item.outletName,
+    item.outletNames.length > 0
+      ? item.outletNames.join(', ')
+      : item.outletName,
     item.driverName,
     item.vehicleType,
     item.vehicleNumber,

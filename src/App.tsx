@@ -8,6 +8,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { MultiOutletSelect } from './components/MultiOutletSelect';
 import { SlipImagePreview } from './components/SlipImagePreview';
 import { TodaysDeliveriesModal } from './components/TodaysDeliveriesModal';
 import { WhatsappMessageCard } from './components/WhatsappMessageCard';
@@ -17,19 +18,19 @@ import {
   subscribeToDeliveries,
   updateDeliveryRecord,
 } from './lib/deliveriesService';
+import ahmadsLogoSrc from './assets/ahmads-logo.png';
 import {
   formatTimeOnly,
   isToday,
-  OUTLETS,
   VEHICLE_TYPES,
   type DispatchFormValues,
   type GeneratedSlip,
 } from './lib/dispatch';
 
-const HEADER_LOGO_URL = 'https://ahmads.com.my/ahmads-logo-v2.png';
+const HEADER_LOGO_URL = ahmadsLogoSrc;
 
 const INITIAL_FORM: DispatchFormValues = {
-  outletName: '',
+  outletNames: [],
   driverName: '',
   vehicleType: '',
   vehicleNumber: '',
@@ -67,13 +68,22 @@ export default function App() {
     [deliveries]
   );
 
-  // Derive active preview slip directly from live Firestore data so edits made by anyone reflect instantly
   const activeSlip = useMemo(() => {
     if (!selectedSlipId) return null;
     return deliveries.find((item) => item.id === selectedSlipId) ?? null;
   }, [deliveries, selectedSlipId]);
 
-  function handleFieldChange(field: keyof DispatchFormValues, value: string) {
+  function handleOutletsChange(nextOutlets: string[]) {
+    setForm((prev) => ({ ...prev, outletNames: nextOutlets }));
+    if (errorMessage) {
+      setErrorMessage('');
+    }
+  }
+
+  function handleFieldChange(
+    field: 'driverName' | 'vehicleType' | 'vehicleNumber',
+    value: string
+  ) {
     setForm((prev) => ({
       ...prev,
       [field]: field === 'vehicleNumber' ? value.toUpperCase() : value,
@@ -87,19 +97,19 @@ export default function App() {
     e.preventDefault();
 
     const trimmed: DispatchFormValues = {
-      outletName: form.outletName.trim(),
+      outletNames: form.outletNames,
       driverName: form.driverName.trim(),
       vehicleType: form.vehicleType.trim(),
       vehicleNumber: form.vehicleNumber.trim().toUpperCase(),
     };
 
     if (
-      !trimmed.outletName ||
+      trimmed.outletNames.length === 0 ||
       !trimmed.driverName ||
       !trimmed.vehicleType ||
       !trimmed.vehicleNumber
     ) {
-      setErrorMessage('Please fill in all 4 fields.');
+      setErrorMessage('Please complete all 4 fields and select at least one outlet.');
       return;
     }
 
@@ -137,7 +147,8 @@ export default function App() {
   function handleStartEdit(slip: GeneratedSlip) {
     setEditingId(slip.id);
     setForm({
-      outletName: slip.outletName,
+      outletNames:
+        slip.outletNames.length > 0 ? slip.outletNames : [slip.outletName],
       driverName: slip.driverName,
       vehicleType: slip.vehicleType,
       vehicleNumber: slip.vehicleNumber,
@@ -245,36 +256,11 @@ export default function App() {
             )}
 
             <form onSubmit={handleSubmit} noValidate className="space-y-4 sm:space-y-5">
-              {/* Box 1: Outlet Name Dropdown */}
-              <div>
-                <label
-                  htmlFor="outlet-name"
-                  className="block text-sm font-semibold text-slate-800"
-                >
-                  Outlet Name
-                </label>
-                <div className="relative mt-1.5 sm:mt-2">
-                  <select
-                    id="outlet-name"
-                    name="outletName"
-                    value={form.outletName}
-                    onChange={(e) => handleFieldChange('outletName', e.target.value)}
-                    required
-                    className="min-h-[48px] w-full appearance-none rounded-xl border border-slate-300 bg-white py-3 pr-10 pl-3.5 text-base font-medium text-slate-900 transition-colors focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 sm:pl-4"
-                  >
-                    <option value="">Select Outlet</option>
-                    {OUTLETS.map((outlet) => (
-                      <option key={outlet} value={outlet}>
-                        {outlet}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 right-3.5 h-5 w-5 -translate-y-1/2 text-slate-500"
-                  />
-                </div>
-              </div>
+              {/* Box 1: Multi-Outlet Selector */}
+              <MultiOutletSelect
+                selected={form.outletNames}
+                onChange={handleOutletsChange}
+              />
 
               {/* Box 2: Driver Name */}
               <div>

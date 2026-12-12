@@ -2,7 +2,7 @@
   "entities": {
     "Delivery": {
       "title": "Delivery",
-      "description": "A shared outlet driver and vehicle dispatch record.",
+      "description": "A shared outlet driver and vehicle dispatch record supporting one or multiple outlets.",
       "type": "object",
       "properties": {
         "id": {
@@ -14,20 +14,28 @@
         },
         "outletName": {
           "type": "string",
-          "description": "Selected outlet name.",
-          "enum": [
-            "Glomac",
-            "Putrajaya",
-            "Setiwangsa",
-            "Wangsa Maju",
-            "Permaisuri",
-            "Hulu Langat",
-            "Box Park",
-            "KL Sentral",
-            "Tunjong"
-          ],
+          "description": "Display string of selected outlet(s), comma-separated.",
           "minLength": 3,
-          "maxLength": 40
+          "maxLength": 200
+        },
+        "outletNames": {
+          "type": "array",
+          "description": "List of 1 to 9 selected outlet names under this driver.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Glomac",
+              "Putrajaya",
+              "Setiwangsa",
+              "Wangsa Maju",
+              "Permaisuri",
+              "Hulu Langat",
+              "Box Park",
+              "KL Sentral",
+              "Tunjong",
+              "Alam Megah"
+            ]
+          }
         },
         "driverName": {
           "type": "string",
@@ -83,6 +91,7 @@
       "required": [
         "id",
         "outletName",
+        "outletNames",
         "driverName",
         "vehicleType",
         "vehicleNumber",

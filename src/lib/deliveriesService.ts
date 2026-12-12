@@ -12,7 +12,9 @@ import {
 } from 'firebase/firestore';
 import {
   createSlipId,
+  formatOutletSummary,
   getLocalDateKey,
+  normalizeOutletNames,
   OUTLETS,
   VEHICLE_TYPES,
   type DispatchFormValues,
@@ -22,15 +24,31 @@ import { db, handleFirestoreError, OperationType } from './firebase';
 
 const COLLECTION_NAME = 'deliveries';
 
-function sanitizeDeliveryPayload(values: DispatchFormValues): DispatchFormValues {
-  const outletName = values.outletName.trim();
+function sanitizeDeliveryPayload(values: DispatchFormValues): {
+  outletNames: string[];
+  outletName: string;
+  driverName: string;
+  vehicleType: string;
+  vehicleNumber: string;
+} {
+  const validSet = new Set<string>(OUTLETS);
+  const outletNames = Array.from(
+    new Set(
+      values.outletNames
+        .map((name) => name.trim())
+        .filter((name) => validSet.has(name))
+    )
+  ).slice(0, 10);
+
+  if (outletNames.length < 1) {
+    throw new Error('Select at least one outlet.');
+  }
+
+  const outletName = formatOutletSummary(outletNames).slice(0, 200);
   const driverName = values.driverName.trim().slice(0, 120);
   const vehicleType = values.vehicleType.trim();
   const vehicleNumber = values.vehicleNumber.trim().toUpperCase().slice(0, 24);
 
-  if (!(OUTLETS as readonly string[]).includes(outletName)) {
-    throw new Error('Invalid outlet selected.');
-  }
   if (!(VEHICLE_TYPES as readonly string[]).includes(vehicleType)) {
     throw new Error('Invalid vehicle type selected.');
   }
@@ -41,7 +59,7 @@ function sanitizeDeliveryPayload(values: DispatchFormValues): DispatchFormValues
     throw new Error('Vehicle number must be at least 2 characters.');
   }
 
-  return { outletName, driverName, vehicleType, vehicleNumber };
+  return { outletNames, outletName, driverName, vehicleType, vehicleNumber };
 }
 
 export function subscribeToDeliveries(
@@ -60,8 +78,17 @@ export function subscribeToDeliveries(
       const items: GeneratedSlip[] = [];
       snapshot.forEach((docSnap) => {
         const data = docSnap.data();
+        const outletNames = normalizeOutletNames(
+          data.outletNames,
+          data.outletName
+        );
+        const outletName =
+          typeof data.outletName === 'string' && data.outletName.trim()
+            ? data.outletName.trim()
+            : formatOutletSummary(outletNames);
+
         if (
-          typeof data.outletName === 'string' &&
+          outletNames.length > 0 &&
           typeof data.driverName === 'string' &&
           typeof data.vehicleType === 'string' &&
           typeof data.vehicleNumber === 'string' &&
@@ -69,7 +96,8 @@ export function subscribeToDeliveries(
         ) {
           items.push({
             id: typeof data.id === 'string' ? data.id : docSnap.id,
-            outletName: data.outletName,
+            outletName,
+            outletNames,
             driverName: data.driverName,
             vehicleType: data.vehicleType,
             vehicleNumber: data.vehicleNumber,

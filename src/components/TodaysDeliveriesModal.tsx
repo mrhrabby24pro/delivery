@@ -2,13 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Download,
-  FileSpreadsheet,
+  FileText,
   Pencil,
   Trash2,
   X,
 } from 'lucide-react';
 import {
-  buildDailyCsvContent,
   formatDateKeyLabel,
   formatTimeOnly,
   getLocalDateKey,
@@ -16,7 +15,10 @@ import {
   groupDateCounts,
   type GeneratedSlip,
 } from '../lib/dispatch';
-import { generateDailyReportPngDataUrl } from '../lib/slipCanvas';
+import {
+  generateDailyReportA4Images,
+  generateDailyReportA4PdfBlob,
+} from '../lib/slipCanvas';
 
 interface TodaysDeliveriesModalProps {
   isOpen: boolean;
@@ -36,7 +38,8 @@ export function TodaysDeliveriesModal({
   onDelete,
 }: TodaysDeliveriesModalProps) {
   const [selectedDate, setSelectedDate] = useState<string>(getTodayDateKey);
-  const [isDownloadingPng, setIsDownloadingPng] = useState(false);
+  const [isDownloadingImg, setIsDownloadingImg] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -56,37 +59,47 @@ export function TodaysDeliveriesModal({
 
   if (!isOpen) return null;
 
-  async function handleDownloadReportPng() {
+  async function handleDownloadA4Images() {
     if (selectedDeliveries.length === 0) return;
-    setIsDownloadingPng(true);
+    setIsDownloadingImg(true);
     try {
-      const dataUrl = await generateDailyReportPngDataUrl(
+      const pages = await generateDailyReportA4Images(
         selectedDate,
         selectedDeliveries
       );
-      const link = document.createElement('a');
-      link.href = dataUrl;
-      link.download = `deliveries-${selectedDate}.png`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      pages.forEach((dataUrl, idx) => {
+        const suffix = pages.length > 1 ? `-p${idx + 1}` : '';
+        const link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = `deliveries-${selectedDate}-A4${suffix}.png`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      });
     } finally {
-      setIsDownloadingPng(false);
+      setIsDownloadingImg(false);
     }
   }
 
-  function handleDownloadCsv() {
+  async function handleDownloadA4Pdf() {
     if (selectedDeliveries.length === 0) return;
-    const csv = buildDailyCsvContent(selectedDeliveries);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `deliveries-${selectedDate}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    setIsDownloadingPdf(true);
+    try {
+      const pdfBlob = await generateDailyReportA4PdfBlob(
+        selectedDate,
+        selectedDeliveries
+      );
+      const url = URL.createObjectURL(pdfBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `deliveries-${selectedDate}-A4.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } finally {
+      setIsDownloadingPdf(false);
+    }
   }
 
   return (
@@ -242,23 +255,26 @@ export function TodaysDeliveriesModal({
             <div className="grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2">
               <button
                 type="button"
-                onClick={handleDownloadReportPng}
-                disabled={isDownloadingPng}
-                className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 whitespace-nowrap sm:text-sm"
+                onClick={handleDownloadA4Images}
+                disabled={isDownloadingImg || isDownloadingPdf}
+                className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 whitespace-nowrap sm:text-sm"
               >
                 <Download className="h-4 w-4 shrink-0" />
                 <span>
-                  {isDownloadingPng ? 'Preparing...' : 'Download PNG'}
+                  {isDownloadingImg ? 'Preparing...' : 'Download Image (A4)'}
                 </span>
               </button>
 
               <button
                 type="button"
-                onClick={handleDownloadCsv}
-                className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-50 whitespace-nowrap sm:text-sm"
+                onClick={handleDownloadA4Pdf}
+                disabled={isDownloadingImg || isDownloadingPdf}
+                className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60 whitespace-nowrap sm:text-sm"
               >
-                <FileSpreadsheet className="h-4 w-4 shrink-0 text-emerald-600" />
-                <span>Download CSV</span>
+                <FileText className="h-4 w-4 shrink-0" />
+                <span>
+                  {isDownloadingPdf ? 'Preparing...' : 'Download PDF (A4)'}
+                </span>
               </button>
             </div>
           </div>

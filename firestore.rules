@@ -22,18 +22,23 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isValidOutlet(val) {
-      return val is string && val in [
-        'Glomac',
-        'Putrajaya',
-        'Setiwangsa',
-        'Wangsa Maju',
-        'Permaisuri',
-        'Hulu Langat',
-        'Box Park',
-        'KL Sentral',
-        'Tunjong'
-      ];
+    function isValidOutletList(listVal) {
+      return listVal is list
+        && listVal.size() >= 1
+        && listVal.size() <= 10
+        && listVal[0] is string
+        && listVal.hasOnly([
+          'Glomac',
+          'Putrajaya',
+          'Setiwangsa',
+          'Wangsa Maju',
+          'Permaisuri',
+          'Hulu Langat',
+          'Box Park',
+          'KL Sentral',
+          'Tunjong',
+          'Alam Megah'
+        ]);
     }
 
     function isValidVehicleType(val) {
@@ -51,6 +56,7 @@ service cloud.firestore {
       return data.keys().hasAll([
           'id',
           'outletName',
+          'outletNames',
           'driverName',
           'vehicleType',
           'vehicleNumber',
@@ -62,6 +68,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id',
           'outletName',
+          'outletNames',
           'driverName',
           'vehicleType',
           'vehicleNumber',
@@ -74,7 +81,10 @@ service cloud.firestore {
         && data.id == deliveryId
         && data.id.size() >= 10
         && data.id.size() <= 32
-        && isValidOutlet(data.outletName)
+        && data.outletName is string
+        && data.outletName.size() >= 3
+        && data.outletName.size() <= 200
+        && isValidOutletList(data.outletNames)
         && data.driverName is string
         && data.driverName.size() >= 1
         && data.driverName.size() <= 120
@@ -109,6 +119,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'outletName',
+          'outletNames',
           'driverName',
           'vehicleType',
           'vehicleNumber',
