@@ -99,9 +99,9 @@ export async function ensureSlipFontsLoaded(): Promise<void> {
   if (typeof document === 'undefined' || !('fonts' in document)) return;
   try {
     await Promise.allSettled([
-      document.fonts.load('600 28px "Poppins"'),
-      document.fonts.load('700 44px "Poppins"'),
-      document.fonts.load('800 54px "Poppins"'),
+      document.fonts.load('400 28px "Ubuntu"'),
+      document.fonts.load('500 28px "Ubuntu"'),
+      document.fonts.load('700 44px "Ubuntu"'),
       document.fonts.load('700 56px "JetBrains Mono"'),
     ]);
     await document.fonts.ready;
@@ -125,9 +125,9 @@ export async function renderSlipToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const displayFont = '"Poppins", sans-serif';
-  const bodyFont = '"Poppins", sans-serif';
-  const monoFont = '"JetBrains Mono", "Poppins", monospace';
+  const displayFont = '"Ubuntu", sans-serif';
+  const bodyFont = '"Ubuntu", sans-serif';
+  const monoFont = '"JetBrains Mono", "Ubuntu", monospace';
 
   // 1. Modern Subtle Gradient Backdrop
   const bgGrad = ctx.createLinearGradient(0, 0, SLIP_CANVAS_WIDTH, SLIP_CANVAS_HEIGHT);
@@ -204,7 +204,7 @@ export async function renderSlipToCanvas(
   }
 
   ctx.fillStyle = '#000000';
-  ctx.font = `800 56px ${displayFont}`;
+  ctx.font = `700 44px ${displayFont}`;
   ctx.fillText('Delivery', textStartX, centerY + 2);
 
   // 4. Outlet Spotlight Box
@@ -358,9 +358,9 @@ function renderA4DailyPageToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
 
-  const displayFont = '"Poppins", sans-serif';
-  const bodyFont = '"Poppins", sans-serif';
-  const monoFont = '"JetBrains Mono", "Poppins", monospace';
+  const displayFont = '"Ubuntu", sans-serif';
+  const bodyFont = '"Ubuntu", sans-serif';
+  const monoFont = '"JetBrains Mono", "Ubuntu", monospace';
 
   // Crisp white A4 sheet
   ctx.fillStyle = '#FFFFFF';
@@ -400,7 +400,7 @@ function renderA4DailyPageToCanvas(
   }
 
   ctx.fillStyle = '#000000';
-  ctx.font = `800 66px ${displayFont}`;
+  ctx.font = `700 50px ${displayFont}`;
   ctx.fillText('Delivery', textStartX, centerY + 2);
 
   ctx.textAlign = 'right';

@@ -2,8 +2,8 @@
 
 @layer base {
   :root {
-    --font-sans: "Poppins", system-ui, -apple-system, sans-serif;
-    --font-display: "Poppins", system-ui, -apple-system, sans-serif;
+    --font-sans: "Ubuntu", system-ui, -apple-system, sans-serif;
+    --font-display: "Ubuntu", system-ui, -apple-system, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   }
 

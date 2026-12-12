@@ -84,10 +84,25 @@ export default function App() {
     field: 'driverName' | 'vehicleType' | 'vehicleNumber',
     value: string
   ) {
-    setForm((prev) => ({
-      ...prev,
-      [field]: field === 'vehicleNumber' ? value.toUpperCase() : value,
-    }));
+    setForm((prev) => {
+      if (field === 'driverName') {
+        const normalized = value.trim().toLowerCase();
+        if (normalized === 'paksu' || normalized === 'pasu') {
+          return {
+            ...prev,
+            driverName: value,
+            vehicleType: 'Pickup 4x4',
+            vehicleNumber: 'BQM3579',
+          };
+        }
+        return { ...prev, driverName: value };
+      }
+
+      return {
+        ...prev,
+        [field]: field === 'vehicleNumber' ? value.toUpperCase() : value,
+      };
+    });
     if (errorMessage) {
       setErrorMessage('');
     }
@@ -210,7 +225,7 @@ export default function App() {
                 />
               </>
             )}
-            <span className="font-display text-lg font-extrabold tracking-tight text-black leading-none whitespace-nowrap sm:text-xl">
+            <span className="font-display text-sm font-bold tracking-tight text-black leading-none whitespace-nowrap sm:text-base">
               Delivery
             </span>
           </a>
