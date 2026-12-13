@@ -12,6 +12,32 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      // Resolves relative OpenGraph / Twitter image URLs to absolute HTTPS URLs
+      // at build time on Vercel and AI Studio so Facebook/WhatsApp scrapers load them.
+      {
+        name: 'resolve-social-meta-urls',
+        transformIndexHtml(html: string): string {
+          const rawOrigin =
+            process.env.APP_URL ||
+            (process.env.VERCEL_PROJECT_PRODUCTION_URL
+              ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+              : process.env.VERCEL_URL
+                ? `https://${process.env.VERCEL_URL}`
+                : '');
+          const siteOrigin = rawOrigin.trim().replace(/\/+$/, '');
+          if (!siteOrigin) return html;
+
+          const updated = html.replace(
+            /(["'])\/assets\/aistudio\/Gemini_Generated_Image_v5e1w4v5e1w4v5e1_86ca7da3\.jpeg\1/g,
+            `$1${siteOrigin}/assets/aistudio/Gemini_Generated_Image_v5e1w4v5e1w4v5e1_86ca7da3.jpeg$1`
+          );
+
+          return updated.replace(
+            '</head>',
+            `    <meta property="og:url" content="${siteOrigin}/" />\n    <link rel="canonical" href="${siteOrigin}/" />\n  </head>`
+          );
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
