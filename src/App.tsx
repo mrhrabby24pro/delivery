@@ -18,6 +18,7 @@ import {
 } from './lib/deliveriesService';
 import ahmadsLogoSrc from './assets/ahmads-logo.png';
 import {
+  countOutletDeliveries,
   isPaksuDriver,
   isToday,
   VEHICLE_TYPES,
@@ -68,6 +69,11 @@ export default function App() {
   const todaysDeliveries = useMemo(
     () => deliveries.filter((item) => isToday(item.createdAt)),
     [deliveries]
+  );
+
+  const todaysOutletCount = useMemo(
+    () => countOutletDeliveries(todaysDeliveries),
+    [todaysDeliveries]
   );
 
   const activeSlip = useMemo(() => {
@@ -215,6 +221,7 @@ export default function App() {
 
   function handleResetForm() {
     setEditingId(null);
+    setSelectedSlipId(null);
     setForm(INITIAL_FORM);
     setErrorMessage('');
     paksuAutoRef.current = { vehicleType: false, vehicleNumber: false };
@@ -277,9 +284,9 @@ export default function App() {
             className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 whitespace-nowrap shrink-0 sm:text-sm"
           >
             <ClipboardList className="h-4 w-4 shrink-0 text-emerald-600" />
-            <span className="sm:hidden">Today ({todaysDeliveries.length})</span>
+            <span className="sm:hidden">Today ({todaysOutletCount})</span>
             <span className="hidden sm:inline">
-              Today&apos;s Deliveries ({todaysDeliveries.length})
+              Today&apos;s Deliveries ({todaysOutletCount})
             </span>
           </button>
         </div>

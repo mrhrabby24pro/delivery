@@ -81,6 +81,22 @@ export function formatOutletSummary(outletNames: string[]): string {
   return outletNames.join(', ');
 }
 
+export function getSlipOutlets(slip: GeneratedSlip): string[] {
+  if (slip.outletNames.length > 0) return slip.outletNames;
+  const parsed = normalizeOutletNames(undefined, slip.outletName);
+  if (parsed.length > 0) return parsed;
+  const trimmed = slip.outletName.trim();
+  return trimmed ? [trimmed] : [];
+}
+
+export function getOutletDeliveryCount(slip: GeneratedSlip): number {
+  return Math.max(1, getSlipOutlets(slip).length);
+}
+
+export function countOutletDeliveries(deliveries: GeneratedSlip[]): number {
+  return deliveries.reduce((sum, item) => sum + getOutletDeliveryCount(item), 0);
+}
+
 export function formatOutletsWithCheck(
   outletNames: string[],
   fallbackName?: string
@@ -160,7 +176,7 @@ export function groupDateCounts(deliveries: GeneratedSlip[]): DateGroup[] {
   for (const item of deliveries) {
     const key = getLocalDateKey(item.createdAt);
     if (!key) continue;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    counts.set(key, (counts.get(key) ?? 0) + getOutletDeliveryCount(item));
   }
 
   const todayKey = getTodayDateKey();

@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  countOutletDeliveries,
   formatDateKeyLabel,
   formatOutletsWithCheck,
   formatTimeOnly,
@@ -59,6 +60,11 @@ export function TodaysDeliveriesModal({
         (item) => getLocalDateKey(item.createdAt) === selectedDate
       ),
     [deliveries, selectedDate]
+  );
+
+  const selectedOutletCount = useMemo(
+    () => countOutletDeliveries(selectedDeliveries),
+    [selectedDeliveries]
   );
 
   if (!isOpen) return null;
@@ -127,8 +133,8 @@ export function TodaysDeliveriesModal({
               Deliveries by Date
             </h2>
             <p className="mt-0.5 text-xs font-medium text-slate-500">
-              {formatDateKeyLabel(selectedDate)} · {selectedDeliveries.length}{' '}
-              {selectedDeliveries.length === 1 ? 'delivery' : 'deliveries'}
+              {formatDateKeyLabel(selectedDate)} · {selectedOutletCount}{' '}
+              {selectedOutletCount === 1 ? 'delivery' : 'deliveries'}
             </p>
           </div>
 

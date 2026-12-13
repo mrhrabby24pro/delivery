@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import ahmadsLogoSrc from '../assets/ahmads-logo.png';
 import {
+  countOutletDeliveries,
   formatDateKeyLabel,
   formatSlipTimestamp,
   formatTimeOnly,
@@ -814,13 +815,15 @@ export async function generateDailyReportA4Images(
     chunks.push([]);
   }
 
+  const totalOutletDeliveries = countOutletDeliveries(deliveries);
+
   return chunks.map((chunk, pageIndex) =>
     renderA4DailyPageToCanvas(
       logoImg,
       dateKey,
       chunk,
       pageIndex * ROWS_PER_A4_PAGE,
-      deliveries.length,
+      totalOutletDeliveries,
       pageIndex + 1,
       chunks.length
     )
