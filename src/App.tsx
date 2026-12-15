@@ -437,7 +437,7 @@ export default function App() {
                       : 'Saving...'
                     : editingId
                       ? 'Update Delivery'
-                      : 'Generate'}
+                      : 'Add'}
                 </button>
 
                 <button
